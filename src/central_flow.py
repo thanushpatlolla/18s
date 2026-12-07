@@ -665,6 +665,49 @@ def _apply_family_B_power(
     return out
 
 
+def solve_coupled_lcp_kkt(M: np.ndarray, c: np.ndarray) -> Tuple[np.ndarray, float]:
+    """Solve the coupled k x k Central Flow Linear Complementarity (KKT) system (k <= 4):
+
+        sigma >= 0,   M @ sigma + c <= 0,   sigma_i * (M @ sigma + c)_i = 0.
+
+    Here M_{ij} = d(lambda_i)/d(sigma_j^2) (stabilizing, typically M_{ii} < 0)
+    and c_i = a_i + gamma * (lambda_i - 2/eta) is the unperturbed sharpness velocity
+    plus restoring target. Enumerates all 2^k active subsets exactly in float64.
+    Returns (sigma_best, scaled_kkt_residual).
+    """
+    k = len(c)
+    if k == 0:
+        return np.zeros(0, dtype=np.float64), 0.0
+    scale = max(float(np.max(np.abs(c))), 1.0)
+    best_sigma = np.zeros(k, dtype=np.float64)
+    best_kkt = float("inf")
+
+    for mask in range(1 << k):
+        active = [i for i in range(k) if (mask & (1 << i))]
+        sig = np.zeros(k, dtype=np.float64)
+        if active:
+            M_sub = M[np.ix_(active, active)]
+            c_sub = c[active]
+            try:
+                sol = np.linalg.solve(M_sub, -c_sub)
+            except np.linalg.LinAlgError:
+                sol, *_ = np.linalg.lstsq(M_sub - 1e-12 * np.eye(len(active)), -c_sub, rcond=None)
+            if not np.all(np.isfinite(sol)):
+                continue
+            sig[active] = np.maximum(sol, 0.0)
+        res_vec = M @ sig + c  # want <= 0
+        # Exact KKT complementarity residual: min(sig, -res_vec) == 0, sig >= 0, -res_vec >= 0
+        primal_viol = float(np.max(np.maximum(0.0, -sig)))
+        dual_viol = float(np.max(np.maximum(0.0, res_vec)))
+        comp_viol = float(np.max(np.abs(np.minimum(sig, -res_vec))))
+        kkt = (primal_viol + dual_viol + comp_viol) / scale
+        if kkt < best_kkt:
+            best_kkt = kkt
+            best_sigma = sig
+
+    return best_sigma, best_kkt
+
+
 def forecast_shampoo_3mode(
     loss_fn: Callable[[], torch.Tensor],
     params: Sequence[torch.nn.Parameter],
@@ -680,13 +723,15 @@ def forecast_shampoo_3mode(
     lanczos_iters: int = 36,
     seed: int = 0,
     family: str = "shampoo",
+    coupled_kkt: bool = True,
 ) -> Dict[str, Any]:
     """William's autonomous 3-mode Central Flow checkpoint forecast (Shampoo-1S or RMSProp).
 
     Starts from midpoint w_init_midpoint and state V_init, integrates forward `horizon`
     steps with step `dt` (default 0.25), refreshing the top-3 frozen eigenmodes of
-    B^{1/2} H B^{1/2} every `refresh_every` steps and projecting oscillation variance sigma_j^2 >= 0
-    to hold each active mode near lambda_j <= 2/lr with restoring rate 1/restoring_horizon.
+    B^{1/2} H B^{1/2} every `refresh_every` steps and solving the coupled 3x3 nonnegative
+    KKT complementarity system (M sigma + a + gamma (lam - 2/eta) <= 0, sigma >= 0)
+    to hold all active modes near lambda_j <= 2/lr with restoring rate 1/restoring_horizon.
     Computes third-order drift grad_W <U_j, H(W) U_j> via first-order central difference of HVPs
     (H(W+dU)[U] - H(W-dU)[U])/(2d), avoiding float32 O(1/d^2) catastrophic cancellation.
     """
@@ -746,8 +791,6 @@ def forecast_shampoo_3mode(
         finally:
             hvp_op.close()
 
-        # Exact symmetry identity: grad_W <U, H(W) U> = d/dt|_{t=0} H(W + t U)[U]
-        # Central difference of HVPs has O(1/d) rounding amplification (400,000x cleaner than O(1/d^2) in float32!)
         for m in modes:
             u_norm = float(torch.linalg.norm(flatten_tensors(m["u"], dtype=torch.float64)).item())
             step_fd = 2e-3 / max(u_norm, 1.0)
@@ -762,12 +805,14 @@ def forecast_shampoo_3mode(
     ode_losses: List[float] = []
     lam_max_hist: List[float] = []
     sigma2_sum_hist: List[float] = []
+    kkt_hist: List[float] = []
     diverged = False
 
     try:
         modes = _refresh_3modes(W, V, seed)
+        cur_lams = [m["lam"] for m in modes]
         for step in range(horizon + 1):
-            lval, g_now = _eval_loss_grad(W)
+            lval, _ = _eval_loss_grad(W)
             if not math.isfinite(lval) or lval > 1e3:
                 diverged = True
             snaps[step] = flatten_tensors(W, dtype=torch.float64).cpu().clone()
@@ -779,14 +824,10 @@ def forecast_shampoo_3mode(
             if diverged:
                 continue
 
-            # Update current active-mode curvatures dynamically across the refresh window
-            if step == 0 or (step % max(1, refresh_every) == 0):
-                if step > 0:
-                    modes = _refresh_3modes(W, V, seed + step)
+            if step > 0 and (step % max(1, refresh_every) == 0):
+                modes = _refresh_3modes(W, V, seed + step)
                 cur_lams = [m["lam"] for m in modes]
 
-            # Integrate 1 unit of time via RK2 (midpoint), solving nonnegative sigma_j^2 at each substep
-            # with exact dynamic tracking of cur_lams so sigma^2 never over-pumps stale modes!
             step_s2_acc = 0.0
             for _ in range(substeps):
                 _, g1 = _eval_loss_grad(W)
@@ -800,59 +841,75 @@ def forecast_shampoo_3mode(
                     else:
                         dV_base.append((1.0 - beta2) * (g * g - v_cur))
 
-                # Solve per-mode nonnegative sigma_j^2 from instantaneous (a_j, b_j) and cur_lams[j]
-                sigma2s = []
-                a_list, b_list = [], []
-                for j_m, m in enumerate(modes):
-                    lam_cur = cur_lams[j_m]
-                    if lam_cur > 0.99 * threshold:
+                # Identify candidate active modes near or above threshold 2/lr
+                cand_idx = [j_m for j_m, lm in enumerate(cur_lams) if lm > 0.99 * threshold]
+                k_act = len(cand_idx)
+                sigma2s = [0.0 for _ in modes]
+
+                if k_act > 0:
+                    # Precompute B * drift_i, dV_j, and unperturbed a_i for active modes
+                    b_drifts = {}
+                    dV_modes = {}
+                    a_vec = np.zeros(k_act, dtype=np.float64)
+                    c_vec = np.zeros(k_act, dtype=np.float64)
+                    delta_fd = 1e-4
+                    Va = [
+                        0.5 * ((v + delta_fd * dv) + (v + delta_fd * dv).T) if (family == "shampoo" and p.ndim >= 2) else torch.clamp(v + delta_fd * dv, min=0.0)
+                        for p, v, dv in zip(params, V, dV_base)
+                    ]
+                    for loc_i, j_m in enumerate(cand_idx):
+                        m = modes[j_m]
                         a_W = -lr * sum(float(torch.sum(dr * bg).item()) for dr, bg in zip(m["drift"], b_g))
-                        delta_a = 1e-4
                         vj_l = unflatten_like(m["v"], params)
-                        Va = [
-                            0.5 * ((v + delta_a * dv) + (v + delta_a * dv).T) if (family == "shampoo" and p.ndim >= 2) else torch.clamp(v + delta_a * dv, min=0.0)
-                            for p, v, dv in zip(params, V, dV_base)
-                        ]
                         ua_l = _apply_family_B_power(params, Va, vj_l, power=0.5, eps=eps, family=family)
-                        a_V = 2.0 * sum(float(torch.sum((ua - u) * dg).item()) for ua, u, dg in zip(ua_l, m["u"], m["dg"])) / delta_a
-                        a_j = a_W + a_V
-
-                        b_drift = _apply_family_B_power(params, V, m["drift"], power=1.0, eps=eps, family=family)
-                        b_W = -0.5 * lr * sum(float(torch.sum(dr * bd).item()) for dr, bd in zip(m["drift"], b_drift))
-
-                        dV_j = []
+                        a_V = 2.0 * sum(float(torch.sum((ua - u) * dg).item()) for ua, u, dg in zip(ua_l, m["u"], m["dg"])) / delta_fd
+                        a_vec[loc_i] = a_W + a_V
+                        c_vec[loc_i] = a_vec[loc_i] + gamma * (cur_lams[j_m] - threshold)
+                        b_drifts[loc_i] = _apply_family_B_power(params, V, m["drift"], power=1.0, eps=eps, family=family)
+                        dVj = []
                         for p, dg in zip(params, m["dg"]):
                             if family == "shampoo" and p.ndim >= 2:
                                 d2, _ = _to_2d(dg)
-                                dV_j.append((1.0 - beta2) * (d2 @ d2.T))
+                                dVj.append((1.0 - beta2) * (d2 @ d2.T))
                             else:
-                                dV_j.append((1.0 - beta2) * (dg * dg))
-                        delta_s = 1e-4
-                        Vp = [v + delta_s * dv for v, dv in zip(V, dV_j)]
-                        up_l = _apply_family_B_power(params, Vp, vj_l, power=0.5, eps=eps, family=family)
-                        b_V = 2.0 * sum(float(torch.sum((up - u) * dg).item()) for up, u, dg in zip(up_l, m["u"], m["dg"])) / delta_s
-                        b_j = b_W + b_V
+                                dVj.append((1.0 - beta2) * (dg * dg))
+                        dV_modes[loc_i] = dVj
 
-                        if b_j < -1e-12:
-                            rhs = -(a_j + gamma * (lam_cur - threshold))
-                            s2 = max(0.0, rhs / b_j)
-                            # Trust-region cap: a single mode's 3rd-order drift step cannot exceed 2x the gradient step
-                            bdr_norm = float(torch.linalg.norm(flatten_tensors(b_drift, dtype=torch.float64)).item())
-                            s2_cap = (4.0 * max(bg_norm, 1e-6)) / max(bdr_norm, 1e-12)
-                            s2 = min(s2, s2_cap, 1.0)
-                        else:
-                            s2 = 0.0
-                        a_list.append(a_j)
-                        b_list.append(b_j)
-                        sigma2s.append(s2)
+                    # Build full coupled k_act x k_act sensitivity matrix M_{ij} = d(lam_i)/d(sigma_j^2)
+                    M_mat = np.zeros((k_act, k_act), dtype=np.float64)
+                    for loc_j, j_m in enumerate(cand_idx):
+                        Vp_j = [v + delta_fd * dv for v, dv in zip(V, dV_modes[loc_j])]
+                        for loc_i, i_m in enumerate(cand_idx):
+                            if not coupled_kkt and loc_i != loc_j:
+                                continue
+                            mi = modes[i_m]
+                            m_W = -0.5 * lr * sum(float(torch.sum(dr * bd).item()) for dr, bd in zip(mi["drift"], b_drifts[loc_j]))
+                            vi_l = unflatten_like(mi["v"], params)
+                            up_l = _apply_family_B_power(params, Vp_j, vi_l, power=0.5, eps=eps, family=family)
+                            m_V = 2.0 * sum(float(torch.sum((up - u) * dg).item()) for up, u, dg in zip(up_l, mi["u"], mi["dg"])) / delta_fd
+                            M_mat[loc_i, loc_j] = m_W + m_V
+
+                    if coupled_kkt:
+                        sig_act, kkt_res = solve_coupled_lcp_kkt(M_mat, c_vec)
+                        kkt_hist.append(kkt_res)
                     else:
-                        a_list.append(0.0)
-                        b_list.append(0.0)
-                        sigma2s.append(0.0)
+                        sig_act = np.zeros(k_act, dtype=np.float64)
+                        for loc_i in range(k_act):
+                            if M_mat[loc_i, loc_i] < -1e-12:
+                                sig_act[loc_i] = max(0.0, -c_vec[loc_i] / M_mat[loc_i, loc_i])
+
+                    # Trust-region cap per active mode + dynamic curvature update
+                    for loc_i, i_m in enumerate(cand_idx):
+                        bdr_norm = float(torch.linalg.norm(flatten_tensors(b_drifts[loc_i], dtype=torch.float64)).item())
+                        s2_cap = (4.0 * max(bg_norm, 1e-6)) / max(bdr_norm, 1e-12)
+                        sig_act[loc_i] = float(min(max(sig_act[loc_i], 0.0), s2_cap, 1.0))
+                        sigma2s[i_m] = sig_act[loc_i]
+
+                    dlam_act = a_vec + M_mat @ sig_act
+                    for loc_i, i_m in enumerate(cand_idx):
+                        cur_lams[i_m] = max(0.0, cur_lams[i_m] + h * float(dlam_act[loc_i]))
 
                 step_s2_acc += float(sum(sigma2s)) / substeps
-                for j_m in range(len(modes)):
-                    cur_lams[j_m] = max(0.0, cur_lams[j_m] + h * (a_list[j_m] + b_list[j_m] * sigma2s[j_m]))
 
                 dW1_raw = [g.clone() for g in g1]
                 for s2, m in zip(sigma2s, modes):
@@ -922,5 +979,6 @@ def forecast_shampoo_3mode(
         "ode_losses": ode_losses,
         "lam_max_hist": lam_max_hist,
         "sigma2_sum_hist": sigma2_sum_hist,
+        "max_kkt_residual": float(max(kkt_hist)) if kkt_hist else 0.0,
         "diverged": diverged,
     }

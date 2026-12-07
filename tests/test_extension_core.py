@@ -132,3 +132,22 @@ def test_power_iter_residual_zero_at_exact_fixed_point():
     u_next = [-x for x in project_normalized_direction(hu, [p], "linf")]
     res = compute_power_iter_residual(u_next, hu, [p], "linf")
     assert res < 1e-12
+
+
+def test_coupled_lcp_kkt_solver():
+    import numpy as np
+    from src.central_flow import solve_coupled_lcp_kkt
+
+    # Coupled 3x3 negative-definite sensitivity matrix M with 2 active and 1 inactive mode
+    M = np.array([
+        [-4.0, -1.2, -0.5],
+        [-1.2, -3.5, -0.4],
+        [-0.5, -0.4, -2.0],
+    ], dtype=np.float64)
+    c = np.array([2.5, 1.8, -0.3], dtype=np.float64)
+    sig, kkt = solve_coupled_lcp_kkt(M, c)
+    assert kkt < 1e-12
+    assert np.all(sig >= -1e-12)
+    assert np.all(M @ sig + c <= 1e-12)
+    assert sig[0] > 0.0 and sig[1] > 0.0 and sig[2] == 0.0
+
