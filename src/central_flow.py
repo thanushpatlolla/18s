@@ -642,6 +642,29 @@ def audit_shampoo_checkpoint(
                 p.data.copy_(sv)
 
 
+def _apply_family_B_power(
+    params: Sequence[torch.nn.Parameter],
+    V_states: Sequence[torch.Tensor],
+    vecs: Sequence[torch.Tensor],
+    power: float,
+    eps: float,
+    family: str = "shampoo",
+) -> List[torch.Tensor]:
+    """Apply B(V)^power for one-sided Shampoo (left matrix inv-sqrt on >=2D) or RMSProp (diag)."""
+    out = []
+    for p, V, v in zip(params, V_states, vecs):
+        v64 = v.to(torch.float64)
+        if family == "shampoo" and p.ndim >= 2:
+            M = _sym_matrix_power(V, -0.5 * power, eps).to(device=v64.device)
+            mat, orig = _to_2d(v64)
+            out.append((M @ mat).reshape(orig))
+        else:
+            vc = torch.clamp(V.to(dtype=torch.float64, device=v64.device), min=0.0)
+            scale = (1.0 / (torch.sqrt(vc) + eps)).pow(power)
+            out.append(v64 * scale)
+    return out
+
+
 def forecast_shampoo_3mode(
     loss_fn: Callable[[], torch.Tensor],
     params: Sequence[torch.nn.Parameter],
@@ -654,16 +677,18 @@ def forecast_shampoo_3mode(
     refresh_every: int = 4,
     restoring_horizon: float = 16.0,
     eps: float = 1e-8,
-    lanczos_iters: int = 28,
+    lanczos_iters: int = 36,
     seed: int = 0,
+    family: str = "shampoo",
 ) -> Dict[str, Any]:
-    """William's autonomous 3-mode Central Flow checkpoint forecast for One-Sided Shampoo.
+    """William's autonomous 3-mode Central Flow checkpoint forecast (Shampoo-1S or RMSProp).
 
-    Starts from midpoint w_init_midpoint and row state V_init, integrates forward `horizon`
+    Starts from midpoint w_init_midpoint and state V_init, integrates forward `horizon`
     steps with step `dt` (default 0.25), refreshing the top-3 frozen eigenmodes of
     B^{1/2} H B^{1/2} every `refresh_every` steps and projecting oscillation variance sigma_j^2 >= 0
     to hold each active mode near lambda_j <= 2/lr with restoring rate 1/restoring_horizon.
-    Returns parameter snapshots & ODE losses at every integer step 0..horizon.
+    Computes third-order drift grad_W <U_j, H(W) U_j> via first-order central difference of HVPs
+    (H(W+dU)[U] - H(W-dU)[U])/(2d), avoiding float32 O(1/d^2) catastrophic cancellation.
     """
     params = list(params)
     device = params[0].device
@@ -688,107 +713,156 @@ def forecast_shampoo_3mode(
         grads = list(torch.autograd.grad(loss, params, create_graph=False))
         return float(loss.detach().item()), [g.detach().to(torch.float64) for g in grads]
 
+    def _eval_hvp_at(W_cur, vec_list):
+        _load_W(W_cur)
+        hvp_op = HVPOperator(loss_fn, params)
+        try:
+            return hvp_op.hvp_list(vec_list)
+        finally:
+            hvp_op.close()
+
     def _refresh_3modes(W_cur, V_cur, step_seed: int):
         _load_W(W_cur)
         hvp_op = HVPOperator(loss_fn, params)
         try:
             def precond_mv(vf: torch.Tensor) -> torch.Tensor:
                 vl = unflatten_like(vf.to(device), params)
-                bv = _apply_shampoo1s_B_power(params, V_cur, vl, power=0.5, eps=eps)
+                bv = _apply_family_B_power(params, V_cur, vl, power=0.5, eps=eps, family=family)
                 hbv = hvp_op.hvp_list(bv)
-                out = _apply_shampoo1s_B_power(params, V_cur, hbv, power=0.5, eps=eps)
+                out = _apply_family_B_power(params, V_cur, hbv, power=0.5, eps=eps, family=family)
                 return flatten_tensors(out, dtype=torch.float64).to(device)
 
             evals, evecs = lanczos_top_k(
                 precond_mv, dim=dim, k=3, num_iters=min(dim, lanczos_iters), device=device, seed=step_seed, return_evecs=True
             )
-            # Compute parameter-space modes U_j = B^{1/2} v_j, dG_j = H U_j, and finite-diff third-order drift
             modes = []
             assert evecs is not None
             for j in range(evecs.shape[1]):
                 lam_j = float(evals[j].item())
                 vj_l = unflatten_like(evecs[:, j], params)
-                uj_l = _apply_shampoo1s_B_power(params, V_cur, vj_l, power=0.5, eps=eps)
+                uj_l = _apply_family_B_power(params, V_cur, vj_l, power=0.5, eps=eps, family=family)
                 dg_l = hvp_op.hvp_list(uj_l)
                 modes.append({"lam": lam_j, "u": uj_l, "dg": dg_l, "v": evecs[:, j].detach().clone()})
         finally:
             hvp_op.close()
 
-        # Third-order directional drift grad_W <U_j, H[U_j]> via central finite diff of gradients (fast & exact!)
-        fd_eps = 1e-4
+        # Exact symmetry identity: grad_W <U, H(W) U> = d/dt|_{t=0} H(W + t U)[U]
+        # Central difference of HVPs has O(1/d) rounding amplification (400,000x cleaner than O(1/d^2) in float32!)
         for m in modes:
             u_norm = float(torch.linalg.norm(flatten_tensors(m["u"], dtype=torch.float64)).item())
-            step_fd = fd_eps / max(u_norm, 1.0)
+            step_fd = 2e-3 / max(u_norm, 1.0)
             Wp = [w + step_fd * u for w, u in zip(W_cur, m["u"])]
             Wm = [w - step_fd * u for w, u in zip(W_cur, m["u"])]
-            _, gp = _eval_loss_grad(Wp)
-            _, gm = _eval_loss_grad(Wm)
-            _, g0 = _eval_loss_grad(W_cur)
-            # (g(W+dU) - 2 g(W) + g(W-dU)) / d^2 = grad_W <U, H U>
-            m["drift"] = [(a - 2.0 * b + c) / (step_fd * step_fd) for a, b, c in zip(gp, g0, gm)]
+            hp = _eval_hvp_at(Wp, m["u"])
+            hm = _eval_hvp_at(Wm, m["u"])
+            m["drift"] = [(a - b) / (2.0 * step_fd) for a, b in zip(hp, hm)]
         return modes
 
     snaps: Dict[int, torch.Tensor] = {}
     ode_losses: List[float] = []
     lam_max_hist: List[float] = []
     sigma2_sum_hist: List[float] = []
+    diverged = False
 
     try:
         modes = _refresh_3modes(W, V, seed)
         for step in range(horizon + 1):
-            lval, _ = _eval_loss_grad(W)
+            lval, g_now = _eval_loss_grad(W)
+            if not math.isfinite(lval) or lval > 1e3:
+                diverged = True
             snaps[step] = flatten_tensors(W, dtype=torch.float64).cpu().clone()
             ode_losses.append(lval)
             lam_max_hist.append(modes[0]["lam"])
             if step == horizon:
                 break
 
-            if step > 0 and (step % max(1, refresh_every) == 0):
-                modes = _refresh_3modes(W, V, seed + step)
+            if diverged:
+                continue
 
-            # Solve simple nonnegative sigma_j^2 for active modes (lam_j >= threshold)
-            sigma2s = []
-            for m in modes:
-                if m["lam"] > threshold:
-                    # Estimate sensitivity of lam_j to V growth from dG_j dG_j^T via Rayleigh quotient
-                    # d(lam_j)/d(sigma_j^2) ~ - (1-beta2) * <v_j, (dB_j) H U_j> / ... -> compute directly by 1 perturbation!
-                    dV_j = []
-                    for p, dg in zip(params, m["dg"]):
-                        if p.ndim >= 2:
-                            d2, _ = _to_2d(dg)
-                            dV_j.append((1.0 - beta2) * (d2 @ d2.T))
-                        else:
-                            dV_j.append((1.0 - beta2) * (dg * dg))
-                    # Quick directional derivative of Rayleigh quotient <v, B(V)^{1/2} H B(V)^{1/2} v> along dV_j
-                    delta_s = 1e-4
-                    Vp = [v + delta_s * dv for v, dv in zip(V, dV_j)]
-                    # Approximate b_j using frozen H*u_j: <u_j, H u_j> change from B^{1/2} shift
-                    vj_l = unflatten_like(m["v"], params)
-                    up_l = _apply_shampoo1s_B_power(params, Vp, vj_l, power=0.5, eps=eps)
-                    # Change in u^T H u ≈ 2 * <up - u, dg>
-                    du_dg = sum(float(torch.sum((up - u) * dg).item()) for up, u, dg in zip(up_l, m["u"], m["dg"]))
-                    b_j = 2.0 * du_dg / delta_s
-                    if b_j < -1e-12:
-                        s2 = max(0.0, min(1e2, -gamma * (m["lam"] - threshold) / b_j))
-                    else:
-                        s2 = 0.0
-                    sigma2s.append(s2)
-                else:
-                    sigma2s.append(0.0)
-            sigma2_sum_hist.append(float(sum(sigma2s)))
+            # Update current active-mode curvatures dynamically across the refresh window
+            if step == 0 or (step % max(1, refresh_every) == 0):
+                if step > 0:
+                    modes = _refresh_3modes(W, V, seed + step)
+                cur_lams = [m["lam"] for m in modes]
 
-            # Integrate 1 unit of time via RK2 (midpoint) using current refreshed modes
+            # Integrate 1 unit of time via RK2 (midpoint), solving nonnegative sigma_j^2 at each substep
+            # with exact dynamic tracking of cur_lams so sigma^2 never over-pumps stale modes!
+            step_s2_acc = 0.0
             for _ in range(substeps):
                 _, g1 = _eval_loss_grad(W)
+                b_g = _apply_family_B_power(params, V, g1, power=1.0, eps=eps, family=family)
+                bg_norm = float(torch.linalg.norm(flatten_tensors(b_g, dtype=torch.float64)).item())
+                dV_base = []
+                for p, g, v_cur in zip(params, g1, V):
+                    if family == "shampoo" and p.ndim >= 2:
+                        g2, _ = _to_2d(g)
+                        dV_base.append((1.0 - beta2) * (g2 @ g2.T - v_cur))
+                    else:
+                        dV_base.append((1.0 - beta2) * (g * g - v_cur))
+
+                # Solve per-mode nonnegative sigma_j^2 from instantaneous (a_j, b_j) and cur_lams[j]
+                sigma2s = []
+                a_list, b_list = [], []
+                for j_m, m in enumerate(modes):
+                    lam_cur = cur_lams[j_m]
+                    if lam_cur > 0.99 * threshold:
+                        a_W = -lr * sum(float(torch.sum(dr * bg).item()) for dr, bg in zip(m["drift"], b_g))
+                        delta_a = 1e-4
+                        vj_l = unflatten_like(m["v"], params)
+                        Va = [
+                            0.5 * ((v + delta_a * dv) + (v + delta_a * dv).T) if (family == "shampoo" and p.ndim >= 2) else torch.clamp(v + delta_a * dv, min=0.0)
+                            for p, v, dv in zip(params, V, dV_base)
+                        ]
+                        ua_l = _apply_family_B_power(params, Va, vj_l, power=0.5, eps=eps, family=family)
+                        a_V = 2.0 * sum(float(torch.sum((ua - u) * dg).item()) for ua, u, dg in zip(ua_l, m["u"], m["dg"])) / delta_a
+                        a_j = a_W + a_V
+
+                        b_drift = _apply_family_B_power(params, V, m["drift"], power=1.0, eps=eps, family=family)
+                        b_W = -0.5 * lr * sum(float(torch.sum(dr * bd).item()) for dr, bd in zip(m["drift"], b_drift))
+
+                        dV_j = []
+                        for p, dg in zip(params, m["dg"]):
+                            if family == "shampoo" and p.ndim >= 2:
+                                d2, _ = _to_2d(dg)
+                                dV_j.append((1.0 - beta2) * (d2 @ d2.T))
+                            else:
+                                dV_j.append((1.0 - beta2) * (dg * dg))
+                        delta_s = 1e-4
+                        Vp = [v + delta_s * dv for v, dv in zip(V, dV_j)]
+                        up_l = _apply_family_B_power(params, Vp, vj_l, power=0.5, eps=eps, family=family)
+                        b_V = 2.0 * sum(float(torch.sum((up - u) * dg).item()) for up, u, dg in zip(up_l, m["u"], m["dg"])) / delta_s
+                        b_j = b_W + b_V
+
+                        if b_j < -1e-12:
+                            rhs = -(a_j + gamma * (lam_cur - threshold))
+                            s2 = max(0.0, rhs / b_j)
+                            # Trust-region cap: a single mode's 3rd-order drift step cannot exceed 2x the gradient step
+                            bdr_norm = float(torch.linalg.norm(flatten_tensors(b_drift, dtype=torch.float64)).item())
+                            s2_cap = (4.0 * max(bg_norm, 1e-6)) / max(bdr_norm, 1e-12)
+                            s2 = min(s2, s2_cap, 1.0)
+                        else:
+                            s2 = 0.0
+                        a_list.append(a_j)
+                        b_list.append(b_j)
+                        sigma2s.append(s2)
+                    else:
+                        a_list.append(0.0)
+                        b_list.append(0.0)
+                        sigma2s.append(0.0)
+
+                step_s2_acc += float(sum(sigma2s)) / substeps
+                for j_m in range(len(modes)):
+                    cur_lams[j_m] = max(0.0, cur_lams[j_m] + h * (a_list[j_m] + b_list[j_m] * sigma2s[j_m]))
+
                 dW1_raw = [g.clone() for g in g1]
                 for s2, m in zip(sigma2s, modes):
                     if s2 > 0.0:
                         dW1_raw = [a + 0.5 * s2 * d for a, d in zip(dW1_raw, m["drift"])]
-                u1 = _apply_shampoo1s_B_power(params, V, dW1_raw, power=1.0, eps=eps)
+                u1 = _apply_family_B_power(params, V, dW1_raw, power=1.0, eps=eps, family=family)
                 dW1 = [-lr * u for u in u1]
                 dV1 = []
                 for idx_p, (p, g, v_cur) in enumerate(zip(params, g1, V)):
-                    if p.ndim >= 2:
+                    if family == "shampoo" and p.ndim >= 2:
                         g2, _ = _to_2d(g)
                         target = g2 @ g2.T
                         for s2, m in zip(sigma2s, modes):
@@ -805,7 +879,7 @@ def forecast_shampoo_3mode(
 
                 W_mid = [w + 0.5 * h * dw for w, dw in zip(W, dW1)]
                 V_mid = [
-                    0.5 * ((v + 0.5 * h * dv) + (v + 0.5 * h * dv).T) if p.ndim >= 2 else torch.clamp(v + 0.5 * h * dv, min=0.0)
+                    0.5 * ((v + 0.5 * h * dv) + (v + 0.5 * h * dv).T) if (family == "shampoo" and p.ndim >= 2) else torch.clamp(v + 0.5 * h * dv, min=0.0)
                     for p, v, dv in zip(params, V, dV1)
                 ]
                 _, g2 = _eval_loss_grad(W_mid)
@@ -813,11 +887,11 @@ def forecast_shampoo_3mode(
                 for s2, m in zip(sigma2s, modes):
                     if s2 > 0.0:
                         dW2_raw = [a + 0.5 * s2 * d for a, d in zip(dW2_raw, m["drift"])]
-                u2 = _apply_shampoo1s_B_power(params, V_mid, dW2_raw, power=1.0, eps=eps)
+                u2 = _apply_family_B_power(params, V_mid, dW2_raw, power=1.0, eps=eps, family=family)
                 dW2 = [-lr * u for u in u2]
                 dV2 = []
                 for idx_p, (p, g, v_cur) in enumerate(zip(params, g2, V_mid)):
-                    if p.ndim >= 2:
+                    if family == "shampoo" and p.ndim >= 2:
                         g2d, _ = _to_2d(g)
                         target = g2d @ g2d.T
                         for s2, m in zip(sigma2s, modes):
@@ -834,9 +908,10 @@ def forecast_shampoo_3mode(
 
                 W = [w + h * dw for w, dw in zip(W, dW2)]
                 V = [
-                    0.5 * ((v + h * dv) + (v + h * dv).T) if p.ndim >= 2 else torch.clamp(v + h * dv, min=0.0)
+                    0.5 * ((v + h * dv) + (v + h * dv).T) if (family == "shampoo" and p.ndim >= 2) else torch.clamp(v + h * dv, min=0.0)
                     for p, v, dv in zip(params, V, dV2)
                 ]
+            sigma2_sum_hist.append(step_s2_acc)
     finally:
         with torch.no_grad():
             for p, sv in zip(params, saved):
@@ -847,4 +922,5 @@ def forecast_shampoo_3mode(
         "ode_losses": ode_losses,
         "lam_max_hist": lam_max_hist,
         "sigma2_sum_hist": sigma2_sum_hist,
+        "diverged": diverged,
     }
