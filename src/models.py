@@ -548,3 +548,320 @@ def make_mod_add_data(
     x_te = torch.tensor(te[:, :3], dtype=torch.long, device=device)
     y_te = torch.tensor(te[:, 3], dtype=torch.long, device=device)
     return x_tr, y_tr, x_te, y_te
+
+
+# ---------------------------------------------------------------------------
+# Extension Sprint Models (Tracks 1, 2, 3)
+# ---------------------------------------------------------------------------
+
+class Width16TanhMNIST(nn.Module):
+    """William's width-16 Tanh classifier for full-resolution 28x28 MNIST / Fashion-MNIST.
+
+    784 -> 16 -> 16 -> 10 (~12,986 params), full-batch float32 with TF32 disabled.
+    """
+
+    def __init__(self, in_dim: int = 784, width: int = 16, num_classes: int = 10):
+        super().__init__()
+        self.fc1 = nn.Linear(in_dim, width)
+        self.fc2 = nn.Linear(width, width)
+        self.fc3 = nn.Linear(width, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = x.reshape(x.shape[0], -1)
+        h = torch.tanh(self.fc1(x))
+        h = torch.tanh(self.fc2(h))
+        return self.fc3(h)
+
+    @torch.no_grad()
+    def layer_imbalance(self) -> float:
+        """Adjacent hidden-layer imbalance ||W2^T W2 - W1 W1^T||_F between fc2 and fc1."""
+        w1 = self.fc1.weight.detach().to(torch.float64)
+        w2 = self.fc2.weight.detach().to(torch.float64)
+        return float(torch.linalg.norm(w2.T @ w2 - w1 @ w1.T, ord="fro").item())
+
+
+def load_mnist_or_fashion(
+    dataset: str = "mnist",
+    data_dir: str = "data",
+    n_train: Optional[int] = None,
+    n_test: Optional[int] = 2000,
+    seed: int = 0,
+    device: torch.device = torch.device("cpu"),
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Load full-resolution 28x28 MNIST or Fashion-MNIST (all 60,000 train by default)."""
+    from torchvision import datasets
+
+    os.makedirs(data_dir, exist_ok=True)
+    if dataset == "mnist":
+        tr_ds = datasets.MNIST(root=data_dir, train=True, download=True)
+        te_ds = datasets.MNIST(root=data_dir, train=False, download=True)
+    elif dataset in ("fashion-mnist", "fashion_mnist"):
+        tr_ds = datasets.FashionMNIST(root=data_dir, train=True, download=True)
+        te_ds = datasets.FashionMNIST(root=data_dir, train=False, download=True)
+    else:
+        raise ValueError(f"Unknown dataset: {dataset}")
+
+    x_tr = tr_ds.data.float().reshape(-1, 784) / 255.0
+    y_tr = tr_ds.targets.long()
+    x_te = te_ds.data.float().reshape(-1, 784) / 255.0
+    y_te = te_ds.targets.long()
+
+    if n_train is not None and n_train < len(x_tr):
+        rng = np.random.default_rng(seed)
+        idx = rng.choice(len(x_tr), size=n_train, replace=False)
+        x_tr, y_tr = x_tr[idx], y_tr[idx]
+    if n_test is not None and n_test < len(x_te):
+        rng = np.random.default_rng(seed + 1)
+        idx = rng.choice(len(x_te), size=n_test, replace=False)
+        x_te, y_te = x_te[idx], y_te[idx]
+
+    mean = x_tr.mean(dim=0, keepdim=True)
+    std = x_tr.std(dim=0, keepdim=True).clamp(min=1e-4)
+    x_tr = (x_tr - mean) / std
+    x_te = (x_te - mean) / std
+    return x_tr.to(device), y_tr.to(device), x_te.to(device), y_te.to(device)
+
+
+class NonlinearPSpinGlass(nn.Module):
+    """Truly changing state-dependent frustrated nonlinear p-spin glass (p=3) + confining quartic/valley.
+
+    L(w) = (1/6) sum_{i,j,k} J_{ijk} w_i w_j w_k
+         + 0.5 * w^T H_0 w
+         + (c_conf / 4) * (||w||_2^2 - r_target^2)^2
+         + (c_quart / 4) * sum_i w_i^4
+    where J is a symmetric random frustrated 3-spin tensor (scale 1/d) and H_0 is a frustrated SK quadratic.
+    Because H(w) = H_0 + sum_k J_{:,:,k} w_k + c_conf*(...) + 3 c_quart diag(w^2),
+    the Hessian eigenvectors genuinely rotate with w while staying Max-Cut-frustrated everywhere!
+    """
+
+    def __init__(
+        self,
+        d: int = 32,
+        j_scale: float = 0.65,
+        h0_scale: float = 0.45,
+        c_conf: float = 0.25,
+        c_quart: float = 0.15,
+        r_target: float = 1.5,
+        tensor_seed: int = 17,
+        init_seed: int = 0,
+    ):
+        super().__init__()
+        self.d = d
+        self.c_conf = c_conf
+        self.c_quart = c_quart
+        self.r_target = r_target
+
+        rng = np.random.default_rng(tensor_seed)
+        raw_J = rng.choice([-1.0, 1.0], size=(d, d, d))
+        # Fully symmetrize 3-tensor over all 6 permutations of (i, j, k)
+        J_sym = (
+            raw_J
+            + raw_J.transpose(0, 2, 1)
+            + raw_J.transpose(1, 0, 2)
+            + raw_J.transpose(1, 2, 0)
+            + raw_J.transpose(2, 0, 1)
+            + raw_J.transpose(2, 1, 0)
+        ) / 6.0
+        # Zero diagonal entries (i==j or j==k or i==k) for pure off-diagonal frustration
+        for i in range(d):
+            J_sym[i, i, :] = 0.0
+            J_sym[i, :, i] = 0.0
+            J_sym[:, i, i] = 0.0
+        J_sym = j_scale * J_sym / float(d)
+        self.register_buffer("J", torch.tensor(J_sym, dtype=torch.float64))
+
+        H0 = h0_scale * make_spinglass_quadratic_H(d=d, lambda_min=0.08, seed=tensor_seed + 100)
+        self.register_buffer("H0", H0)
+
+        g = torch.Generator().manual_seed(init_seed)
+        w0 = torch.randn(d, generator=g, dtype=torch.float64)
+        w0 = w0 / torch.linalg.norm(w0) * (r_target * 0.9)
+        self.w = nn.Parameter(w0)
+
+    def forward(self) -> torch.Tensor:
+        w = self.w
+        # Cubic 3-spin interaction: (1/6) J_{ijk} w_i w_j w_k
+        jw = torch.einsum("ijk,k->ij", self.J, w)
+        cubic = (1.0 / 6.0) * torch.dot(w, jw @ w)
+        quad = 0.5 * torch.dot(w, self.H0 @ w)
+        r2 = torch.dot(w, w)
+        conf = 0.25 * self.c_conf * ((r2 - self.r_target ** 2) ** 2)
+        quart = 0.25 * self.c_quart * torch.sum(w ** 4)
+        # Shift by a constant so loss stays strictly positive for log plots
+        return cubic + quad + conf + quart + 2.0
+
+    def exact_hessian(self) -> torch.Tensor:
+        w = self.w.detach().to(torch.float64)
+        jw = torch.einsum("ijk,k->ij", self.J, w)
+        r2 = torch.dot(w, w)
+        eye = torch.eye(self.d, dtype=torch.float64, device=w.device)
+        H_conf = self.c_conf * ((r2 - self.r_target ** 2) * eye + 2.0 * torch.outer(w, w))
+        H_quart = 3.0 * self.c_quart * torch.diag(w * w)
+        H = self.H0 + jw + H_conf + H_quart
+        return 0.5 * (H + H.T)
+
+
+class FrustrationDialMLP(nn.Module):
+    """2-layer nonlinear network with controllable coupling frustration alpha in [0, 1].
+
+    alpha = 0: clean low-rank / Kronecker-structured data + smooth teacher.
+    alpha = 1: isotropic/frustrated spin-glass random couplings mixed into loss & inputs.
+    """
+
+    def __init__(self, d_in: int = 12, d_hid: int = 16, d_out: int = 6, seed: int = 0):
+        super().__init__()
+        g = torch.Generator().manual_seed(seed)
+        self.W1 = nn.Parameter(torch.randn(d_hid, d_in, generator=g, dtype=torch.float64) / math.sqrt(d_in))
+        self.W2 = nn.Parameter(torch.randn(d_out, d_hid, generator=g, dtype=torch.float64) / math.sqrt(d_hid))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.tanh(x @ self.W1.T) @ self.W2.T
+
+
+def make_frustration_dial_problem(
+    alpha: float,
+    n_samples: int = 128,
+    d_in: int = 12,
+    d_hid: int = 16,
+    d_out: int = 6,
+    seed: int = 42,
+):
+    """Return (X, Y, H_frust) interpolating smoothly from alpha=0 (structured spiked) to alpha=1 (frustrated spin-glass)."""
+    g = torch.Generator().manual_seed(seed)
+    X_raw = torch.randn(n_samples, d_in, generator=g, dtype=torch.float64)
+    # Power-law spiked input covariance for alpha=0 vs isotropic for alpha=1
+    spiked_scale = torch.arange(1, d_in + 1, dtype=torch.float64).pow(-1.0)
+    spiked_scale = spiked_scale / torch.linalg.norm(spiked_scale) * math.sqrt(d_in)
+    iso_scale = torch.ones(d_in, dtype=torch.float64)
+    scale = (1.0 - alpha) * spiked_scale + alpha * iso_scale
+    X = X_raw * scale.unsqueeze(0)
+
+    teacher = FrustrationDialMLP(d_in=d_in, d_hid=d_hid, d_out=d_out, seed=seed + 7)
+    with torch.no_grad():
+        Y_clean = teacher(X)
+        Y_rand = torch.randn(n_samples, d_out, generator=g, dtype=torch.float64) * Y_clean.std()
+    Y = (1.0 - alpha) * Y_clean + alpha * Y_rand
+
+    d_tot = d_hid * d_in + d_out * d_hid
+    H_sg = make_spinglass_quadratic_H(d=d_tot, lambda_min=0.05, seed=seed + 99)
+    # Normalize H_sg so its top eigenvalue matches ~0.5
+    H_sg = H_sg * (0.5 / float(torch.linalg.eigvalsh(H_sg)[-1].item()))
+    return X, Y, H_sg
+
+
+class AblationMHA(nn.Module):
+    """Explicit matmul MHA supporting bundled QKV vs separate Q/K/V projections."""
+
+    def __init__(self, d_model: int, n_heads: int, causal: bool = True, bundled_qkv: bool = True):
+        super().__init__()
+        self.d_model = d_model
+        self.n_heads = n_heads
+        self.d_head = d_model // n_heads
+        self.causal = causal
+        self.bundled_qkv = bundled_qkv
+        if bundled_qkv:
+            self.qkv = nn.Linear(d_model, 3 * d_model, bias=False)
+        else:
+            self.q_proj = nn.Linear(d_model, d_model, bias=False)
+            self.k_proj = nn.Linear(d_model, d_model, bias=False)
+            self.v_proj = nn.Linear(d_model, d_model, bias=False)
+        self.out_proj = nn.Linear(d_model, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, C = x.shape
+        if self.bundled_qkv:
+            qkv = self.qkv(x).reshape(B, T, 3, self.n_heads, self.d_head)
+            q = qkv[:, :, 0].transpose(1, 2)
+            k = qkv[:, :, 1].transpose(1, 2)
+            v = qkv[:, :, 2].transpose(1, 2)
+        else:
+            q = self.q_proj(x).reshape(B, T, self.n_heads, self.d_head).transpose(1, 2)
+            k = self.k_proj(x).reshape(B, T, self.n_heads, self.d_head).transpose(1, 2)
+            v = self.v_proj(x).reshape(B, T, self.n_heads, self.d_head).transpose(1, 2)
+        att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(self.d_head))
+        if self.causal:
+            mask = torch.triu(torch.ones(T, T, device=x.device, dtype=torch.bool), diagonal=1)
+            att = att.masked_fill(mask, -1e9)
+        w = F.softmax(att, dim=-1)
+        out = (w @ v).transpose(1, 2).reshape(B, T, C)
+        return self.out_proj(out)
+
+
+class AblationTransformerBlock(nn.Module):
+    def __init__(
+        self,
+        d_model: int = 64,
+        n_heads: int = 2,
+        mlp_mult: int = 1,
+        norm_type: str = "pre",  # 'pre', 'post', 'none'
+        use_residual: bool = True,
+        bundled_qkv: bool = True,
+    ):
+        super().__init__()
+        self.norm_type = norm_type
+        self.use_residual = use_residual
+        self.ln1 = nn.LayerNorm(d_model) if norm_type != "none" else nn.Identity()
+        self.attn = AblationMHA(d_model, n_heads, causal=True, bundled_qkv=bundled_qkv)
+        self.ln2 = nn.LayerNorm(d_model) if norm_type != "none" else nn.Identity()
+        self.mlp_fc1 = nn.Linear(d_model, d_model * mlp_mult, bias=False)
+        self.mlp_fc2 = nn.Linear(d_model * mlp_mult, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.norm_type == "pre":
+            a = self.attn(self.ln1(x))
+            x = (x + a) if self.use_residual else a
+            m = self.mlp_fc2(F.gelu(self.mlp_fc1(self.ln2(x))))
+            x = (x + m) if self.use_residual else m
+        elif self.norm_type == "post":
+            a = self.attn(x)
+            x = self.ln1((x + a) if self.use_residual else a)
+            m = self.mlp_fc2(F.gelu(self.mlp_fc1(x)))
+            x = self.ln2((x + m) if self.use_residual else m)
+        else:
+            a = self.attn(x)
+            x = (x + a) if self.use_residual else a
+            m = self.mlp_fc2(F.gelu(self.mlp_fc1(x)))
+            x = (x + m) if self.use_residual else m
+        return x
+
+
+class AblationICLTransformer(nn.Module):
+    """Configurable 2-layer Transformer for Track 3 architecture & codesign ablations."""
+
+    def __init__(
+        self,
+        d_x: int = 4,
+        seq_len: int = 9,
+        d_model: int = 64,
+        n_heads: int = 2,
+        n_layers: int = 2,
+        mlp_mult: int = 1,
+        norm_type: str = "pre",
+        use_residual: bool = True,
+        bundled_qkv: bool = True,
+    ):
+        super().__init__()
+        self.in_proj = nn.Linear(d_x + 1, d_model, bias=False)
+        self.pos_emb = nn.Parameter(torch.randn(seq_len, d_model) * 0.02)
+        self.blocks = nn.ModuleList(
+            [
+                AblationTransformerBlock(
+                    d_model=d_model,
+                    n_heads=n_heads,
+                    mlp_mult=mlp_mult,
+                    norm_type=norm_type,
+                    use_residual=use_residual,
+                    bundled_qkv=bundled_qkv,
+                )
+                for _ in range(n_layers)
+            ]
+        )
+        self.ln_f = nn.LayerNorm(d_model) if norm_type != "none" else nn.Identity()
+        self.head = nn.Linear(d_model, 1, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.in_proj(x) + self.pos_emb.unsqueeze(0)
+        for blk in self.blocks:
+            h = blk(h)
+        h = self.ln_f(h[:, -1, :])
+        return self.head(h).squeeze(-1)
