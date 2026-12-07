@@ -9,10 +9,12 @@ key pull-quotes, and collapsible appendices for full experimental tables and ano
 from __future__ import annotations
 
 import base64
+import csv
 import datetime
 import json
 import os
 import sys
+from statistics import mean
 from typing import Any, Dict, List
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -745,6 +747,22 @@ NARRATIVE_HTML = r"""<!DOCTYPE html>
   </figure>
 
   <div class="prose">
+    <h3 id="shampoo-training">Can the central flow predict where training weights will move?</h3>
+    <p>On MNIST and Fashion-MNIST, we trained a width-16 tanh classifier and forecast its average weight path from update 256. The original flow evolves the mean Shampoo state while holding its multiplier fixed across the two halves of a fast oscillation. The corrected flow estimates how the multiplier and gradient vary together across those halves. Both forecasts use only the checkpoint and the training objective.</p>
+    <table>
+      <caption>Mean relative midpoint error over three fresh seeds, scored 16 and 32 updates ahead. Lower is better. Predicting no movement scores 1.</caption>
+      <thead><tr><th>Dataset</th><th>β<sub>2</sub></th><th>Original flow</th><th>Corrected flow</th></tr></thead>
+      <tbody>{% for dataset, beta, original, corrected in midpoint_scores %}<tr><td>{{ dataset }}</td><td>{{ beta }}</td><td>{{ "%.5f"|format(original) }}</td><td>{{ "%.5f"|format(corrected) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p>At β<sub>2</sub>=.99 the original flow tracked the MNIST midpoint to about 4.3% of its displacement. The correction gave a small improvement on Fashion-MNIST. At β<sub>2</sub>=.5 it worsened all six forecasts. In the checkpoint audit, the predicted correlation term had a median norm 17 times the measured value on MNIST and 33 times on Fashion-MNIST. Finer integration on one seed per dataset reduced the size of the fast-memory errors while preserving the deterioration.</p>
+    <p><a href="shampoo-training/shampoo-memory-path.md">Derivation and held-out protocol</a> · <a href="shampoo-training/midpoint-errors.csv">Per-run endpoint errors</a> · <a href="shampoo-training/README.md">Damped boundary, optimizer baselines and width-scaling studies</a></p>
+  </div>
+  <figure>
+    <img src="data:image/png;base64,{{ figs.midpoint_errors }}" alt="Paired forecast error changes on MNIST and Fashion-MNIST at slow and fast memory" />
+    <figcaption>Each dot shows the corrected error minus the original error for one seed. Negative values favor the correction. The two panels use different vertical scales. Open diamonds show finer integration for one seed.</figcaption>
+  </figure>
+
+  <div class="prose">
     <h3>Why Kronecker preconditioners actually work on nonlinear networks</h3>
     <p>
       A common objection to Shampoo and SOAP is: <em>"Neural network Hessians aren't Kronecker products — why should left/right gradient covariance matrices help?"</em> Running 120 exact-Hessian sweeps across both the Deep Linear model (<i>d</i> = 512) and a genuinely nonlinear 2-layer Tanh MLP (<i>d</i> = 768) answers this directly (Figures 13 &amp; 14):
@@ -984,7 +1002,17 @@ def main() -> None:
     b4 = json.load(open(os.path.join(reports_dir, "branch4_summary.json")))
     syn = json.load(open(os.path.join(reports_dir, "synthesis.json")))
 
+    with open(os.path.join(reports_dir, "shampoo-training", "paired-scores.csv")) as stream:
+        primary = [row for row in csv.DictReader(stream) if row["refresh"] == "4"]
+    midpoint_scores = []
+    for beta in ("0.99", "0.5"):
+        for dataset, label in (("mnist", "MNIST"), ("fashion-mnist", "Fashion-MNIST")):
+            runs = [r for r in primary if (r["beta"], r["dataset"]) == (beta, dataset)]
+            midpoint_scores.append((label, beta, mean(float(r["original"]) for r in runs),
+                                    mean(float(r["corrected"]) for r in runs)))
+
     figs = {
+        "midpoint_errors": b64_img("reports/shampoo-training/paired-errors.png"),
         "b1_f1": b64_img("reports/figures/branch1/fig1_stability_phase_diagram.png"),
         "b1_f2": b64_img("reports/figures/branch1/fig2_maxcut_alignment.png"),
         "b1_f3": b64_img("reports/figures/branch1/fig3_scaled_vs_unscaled_mechanism.png"),
@@ -1048,6 +1076,7 @@ def main() -> None:
         generated_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M %Z"),
         total_wall_minutes=total_wall,
         figs=figs,
+        midpoint_scores=midpoint_scores,
         synth_table=fmt_table(syn["synthesis_table"]),
         appendix_sections=appendix_sections,
         health_rows=health_rows,
