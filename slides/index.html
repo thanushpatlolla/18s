@@ -663,13 +663,17 @@
     }
 
     @media print {
+      *, *::before, *::after {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
       html, body {
-        background: #FFFFFF;
+        background: var(--paper);
         overflow: visible;
-        width: auto;
+        width: 1280px;
         height: auto;
       }
-      #hud, #notes-drawer, #grid-overlay, #lightbox { display: none !important; }
+      #hud, #notes-drawer, #grid-overlay, #lightbox, .slide-foot-left { display: none !important; }
       #app {
         display: block;
         width: auto;
@@ -972,8 +976,8 @@
               <text x="74" y="100" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">H&#x1D62;&#x2C7C; &lt; 0</text>
               <rect x="154" y="84" width="44" height="22" rx="5" fill="#FFF7F3" stroke="#F4D4C3"/>
               <text x="176" y="100" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">H&#x1D62;&#x2C7C; &lt; 0</text>
-              <rect x="92" y="172" width="66" height="22" rx="5" fill="#FEF2F2" stroke="#DC2626"/>
-              <text x="125" y="188" text-anchor="middle" font-size="11.5" font-weight="800" fill="#B91C1C">FRUSTRATED</text>
+              <rect x="81" y="172" width="88" height="22" rx="5" fill="#FEF2F2" stroke="#DC2626"/>
+              <text x="125" y="187" text-anchor="middle" font-size="11" font-weight="800" fill="#B91C1C">FRUSTRATED</text>
 
               <!-- Spin Nodes -->
               <circle cx="125" cy="36" r="22" fill="#0F766E" stroke="#FFFFFF" stroke-width="3"/>
