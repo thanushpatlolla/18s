@@ -10,6 +10,18 @@ A network learns by adjusting numbers called weights. Late in training, those we
 
 A real run on the small network. The graph follows one direction so we can draw it. We scored the forecast across all the weights.
 
+## Can we reproduce the published RMSProp result?
+
+We ran the authors’ code on their 500-update CIFAR example. The predicted average training loss missed the smoothed observed loss by 0.00081 on average. Their CNN experiment also reproduced the split between the central flow and the simpler smooth flow.
+
+On MNIST, the forecast gets the current weights, the previous weights, RMSProp’s memory and the training images. It predicts where the middle of the bounce will go by measuring the slope and curvature at its own predicted weights. We can score every update. We chose 32 as a common endpoint across experiments. At 99% memory, about 72.5% of the starting memory still survives then.
+
+![Forecast against actual training through 128 updates](mnist-paired-3089.png)
+
+One of the three starts. At the original rate the forecast misses abrupt movements around updates 25 and 64. At half rate the network still moves, and the forecast follows. The upper panels show one direction. The lower panels measure error across all weights.
+
+Using the authors’ solver on three late starts of our small tanh network, the average miss after 32 updates was 94.5% of the observed movement. From exactly the same checkpoints, halving the learning rate cut that error to 5.5%. At 128 updates, the averages were 89.9% and 10.3%. At half rate the first 32 updates were smooth enough that the solver needed no bounce correction. These runs give us little evidence that we can forecast strong bounces on MNIST or that Shampoo is generally easier to predict. [All six trajectories, paper reproduction and methods](https://github.com/thanushpatlolla/optimizer-geometry-eos/blob/c201ac11593ecc980a7a8fa37c8491bc35ab6ee4/docs/rmsprop-reproduction.md)
+
 ## One idea connects the math to the digit runs
 
 Imagine nudging the weights a tiny distance along their sharpest direction. If we hold Shampoo’s step scaling fixed, we can calculate how big the nudge will be after one update. We call a reading of 1 the frozen edge. There, the nudge comes back the same size in the opposite direction. Above 1, it would come back larger.
