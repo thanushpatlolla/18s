@@ -1,6 +1,6 @@
 # Can we predict where training goes when the weights bounce?
 
-On two networks trained to recognize handwritten digits, we could predict where Shampoo training would go 32 steps ahead with less than 9% error. On a third network, the same forecast missed by 68%.
+Shampoo uses recent gradients to decide how far to step. How much history it keeps changes what happens when the weights bounce. On three handwritten-digit networks, longer memory made it easier to predict where the middle of the bounce would go. The forecast started beating simpler predictions even while the weights were far above the frozen edge.
 
 ## What we predicted
 
@@ -8,13 +8,37 @@ A network learns by adjusting numbers called weights. Late in training, those we
 
 ![One training run. The weights zigzag while their middle moves steadily upward. The forecast follows that drift.](forecast-example.png)
 
-A real run on the small network. The graph follows one direction so we can draw it. The table scores movement across all the weights.
+A real run on the small network. The graph follows one direction so we can draw it. We scored the forecast across all the weights.
 
-## How we made the comparison
+## One idea connects the math to the digit runs
+
+Imagine nudging the weights a tiny distance along their sharpest direction. If we hold Shampoo’s step scaling fixed, we can calculate how big the nudge will be after one update. We call a reading of 1 the frozen edge. There, the nudge comes back the same size in the opposite direction. Above 1, it would come back larger.
+
+Our toy model shows what that calculation can miss. The weights bounce between two points. Shampoo uses exactly the same scaling at both. Yet a nudge changes the scaling it picks next. At the same frozen reading of 2, the real bounce can damp out a small disturbance or amplify it, depending on how much history Shampoo keeps.
+
+We tried the nudge on MNIST and predicted where the middle of the bounce would go 32 updates later. β tells us how much old history Shampoo keeps at each step. The table uses four late snapshots from each of three training runs per network.
+
+| History kept (β) | Typical frozen reading | Networks where the forecast beat every baseline |
+|---|---:|---:|
+| 0% | 6.61 | 0 of 3 |
+| 25% | 6.03 | 0 of 3 |
+| 50% | 4.84 | 1 of 3 |
+| 75% | 3.12 | 3 of 3 |
+| 90% | 1.93 | 3 of 3 |
+| 99% | 1.19 | 3 of 3 |
+| 99.9% | 1.04 | 1 of 3 |
+
+With 25% memory, letting Shampoo react to the nudge changed its response substantially. The forecast missed by more than the full distance the middle moved on all three networks. With 99% memory, the frozen and live responses nearly agreed. The forecast beat staying put, following the recent velocity, and following the slope without accounting for the bounce.
+
+The revealing case is 75%. The forecast won on every network while the frozen reading was still roughly three times the edge. Even that winning forecast missed by 71–90% of the distance the middle moved, depending on the network. At 99.9%, training came closest to the edge, yet simply following the slope gave a better forecast on two networks. Predicting the middle can work well before the edge reading reaches 1.
+
+We also checked how much the scaling changed on actual steps. With zero memory, reusing the previous scaling changed the step by only 3.4% at the median, even though nudging those weights gave the largest live response correction. The toy model explains how a steady bounce can still be sensitive to a disturbance.
+
+## How Shampoo compared with other optimizers
 
 We compared three ways to update the weights. Gradient descent follows the current slope. RMSProp remembers recent slopes for each weight. One-sided Shampoo also remembers which rows of weights tend to move together.
 
-Take too large a step and the weights can overshoot and bounce back. Researchers call that tipping point the edge of stability. We tried nine step sizes to catch the three methods equally close to that point. At 32 of 36 late snapshots, their edge readings agreed within 10%.
+In a separate experiment with 99% memory for Shampoo and RMSProp, we tried nine step sizes to catch the three methods equally close to that point. At 32 of 36 late snapshots, their edge readings agreed within 10%.
 
 ## How far off were the predictions?
 
@@ -28,10 +52,10 @@ Lower is better. If the middle moved 10 units and our prediction landed 2 units 
 
 On the two-layer network, Shampoo initially looked easier to predict than RMSProp (71% versus 80% error). Matching the edge flipped the result. RMSProp’s error fell to 31%, while Shampoo’s barely changed. We saw that reversal in the average across three starts; at the matched edge, all three favored RMSProp.
 
-## Why memory matters
+## What we can conclude
 
 We also tried a more direct test. We gave two copies of the small network identical weights and identical settings for the next 32 steps. The only difference was how much recent history Shampoo remembered. Keeping a longer history cut the error from 35% to 16% on digits.
 
-The clearest clue came from the wide network. Gradient descent kept moving almost straight ahead. Shampoo often reversed direction. Both were near the same edge, yet only Shampoo’s forecast improved when we accounted for bouncing.
+The evidence supports using memory to decide how much to trust the frozen edge. One question is still open. Does steering the forecast toward that edge actually cause its large errors at short memory? We can test that by forecasting twice from identical weights and memory, switching off only the steering term.
 
 [Download this short report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html) · [Full technical report, figures and data](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/technical-report.html) · [Earlier companion study](https://github.com/thanushpatlolla/18s/blob/8456e7f3abb4de5673edea8e46796cecc11f6c0e/reports/shampoo-training/README.md)
