@@ -1,5 +1,22 @@
 # One-sided Shampoo on MNIST and Fashion-MNIST
 
+**[Download the final HTML report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html)** and open it in a browser for the derivations, figures and downloadable measurements. [Report file on main](final-report.html).
+
+On full-batch MNIST, we compared 32-update forecasts of the midpoint of the training weights. We matched GD, RMSProp and one-sided Shampoo by the measured edge ratio near one, holding network, initialization and checkpoint age fixed. Both adaptive optimizers used β=.99. We found matches at 32 of 36 late checkpoints across three seeds. Lower error means a closer forecast. A stationary prediction has 100% error.
+
+| Network | GD | RMSProp | One-sided Shampoo |
+|---|---:|---:|---:|
+| Tanh-16 | 27.9% | 90.6% | 1.2% |
+| Tanh-128 | 12.9% | 21.8% | 8.3% |
+| SiLU-64×32 | 18.1% | 31.0% | 68.1% |
+
+![Late midpoint forecast errors before and after matching the measured edge ratio](matched-edge-forecasts.png)
+
+Shampoo retained its forecast advantage over RMSProp on both tanh networks. On SiLU, RMSProp produced the closer forecast after matching. The ordering held across all three seeds for each network at the primary 10% matching tolerance. The report gives the tighter-tolerance and solver-refinement checks.
+
+## Earlier companion study
+
+
 The experiments follow one optimizer across three questions. When does a local curvature mode reverse? Can a model at a checkpoint predict what a small perturbation will do? Can it predict where the average training weights will move? The last question tests the central-flow approximation directly.
 
 | Study | Main observation | Report and supporting measurements |
