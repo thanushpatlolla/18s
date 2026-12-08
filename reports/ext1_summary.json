@@ -1,0 +1,192 @@
+{
+  "branch": "exp/mnist-eigenmodes-and-pspin",
+  "wall_minutes": 3.861770017941793,
+  "health_notes": "Full-batch 60k MNIST width-16 Tanh (7 optimizers, TF32 off) + 50 nonlinear 3-spin glass runs (10 seeds \u00d7 5 optimizers, exact float64 H).",
+  "figures": [
+    {
+      "title": "Track 1A: Real MNIST Mode Heatmaps, Layer Imbalance & Preconditioned Spectra",
+      "path": "reports/figures/ext1/fig1_mnist_eigenmodes_heatmaps.png"
+    },
+    {
+      "title": "Track 1A: Real MNIST Global Flatness Trajectories & Tri-Alignment",
+      "path": "reports/figures/ext1/fig2_mnist_flatness_and_alignment.png"
+    },
+    {
+      "title": "Track 1B: Nonlinear 3-Spin Glass Rotating Hessian, Tri-Alignment & Flatness",
+      "path": "reports/figures/ext1/fig3_pspin_glass_dynamics.png"
+    }
+  ],
+  "tables": [
+    {
+      "title": "Table E1.1: Real 60k MNIST (Width-16 Tanh) \u2014 Imbalance, Global Flatness & Tri-Alignment",
+      "columns": [
+        "Optimizer",
+        "LR \u03b7",
+        "Final Loss",
+        "Test Acc",
+        "\u03b7\u00b7S_eff",
+        "Imbalance",
+        "\u03bb_max(H)",
+        "S_op(H)",
+        "\u03c1_align (\u03c1_loc \u00d7 \u03c1_basin)"
+      ],
+      "rows": [
+        [
+          "GD",
+          "2.07e+00",
+          "0.1110",
+          "94.5%",
+          "2.07",
+          "14.237",
+          "1.01",
+          "19.0",
+          "0.64 (0.64\u00d71.00)"
+        ],
+        [
+          "RMSProp",
+          "1.15e-02",
+          "0.1064",
+          "93.2%",
+          "2.40",
+          "212.574",
+          "0.40",
+          "9.1",
+          "0.64 (0.65\u00d70.97)"
+        ],
+        [
+          "Muon (Unscaled)",
+          "4.16e-02",
+          "0.0872",
+          "94.1%",
+          "2.22",
+          "18.529",
+          "2.99",
+          "46.4",
+          "0.97 (0.97\u00d71.00)"
+        ],
+        [
+          "Shampoo-1S",
+          "4.50e-02",
+          "0.0816",
+          "95.0%",
+          "2.21",
+          "32.173",
+          "2.99",
+          "37.3",
+          "0.82 (0.83\u00d70.99)"
+        ],
+        [
+          "Shampoo-2S",
+          "6.38e-02",
+          "0.1918",
+          "90.9%",
+          "2.39",
+          "57.760",
+          "4.23",
+          "46.7",
+          "0.75 (0.77\u00d70.98)"
+        ],
+        [
+          "SOAP (k=1)",
+          "1.77e-02",
+          "0.0612",
+          "90.0%",
+          "3.11",
+          "532.680",
+          "1.62",
+          "19.5",
+          "0.69 (0.72\u00d70.96)"
+        ],
+        [
+          "Hyperball-Muon",
+          "8.48e-02",
+          "1.4045",
+          "89.2%",
+          "0.32",
+          "0.376",
+          "1.18",
+          "22.2",
+          "0.34 (0.34\u00d71.00)"
+        ]
+      ]
+    },
+    {
+      "title": "Table E1.2: Truly Changing Nonlinear 3-Spin Glass (d=32, 10 Seeds) \u2014 Tri-Alignment, SDP Gap & Catapults",
+      "columns": [
+        "Optimizer",
+        "Stable",
+        "Final Loss",
+        "Eig. Rot.",
+        "\u03c1_align",
+        "\u03c1_loc",
+        "\u03c1_basin",
+        "SDP Gap",
+        "S_worst(T)/S_worst(0)",
+        "Spikes"
+      ],
+      "rows": [
+        [
+          "GD",
+          "10/10",
+          "2.037",
+          "0.72",
+          "0.40",
+          "0.56",
+          "0.71",
+          "0.054",
+          "0.93\u00d7",
+          "0.0"
+        ],
+        [
+          "SignGD (Scaled)",
+          "10/10",
+          "2.039",
+          "0.73",
+          "0.67",
+          "0.89",
+          "0.76",
+          "0.054",
+          "0.93\u00d7",
+          "0.0"
+        ],
+        [
+          "SignGD (Unscaled)",
+          "10/10",
+          "2.043",
+          "0.70",
+          "0.87",
+          "1.00",
+          "0.87",
+          "0.054",
+          "0.93\u00d7",
+          "0.0"
+        ],
+        [
+          "Muon (Scaled)",
+          "10/10",
+          "2.039",
+          "0.74",
+          "0.57",
+          "0.59",
+          "0.97",
+          "0.054",
+          "0.91\u00d7",
+          "0.0"
+        ],
+        [
+          "Muon (Unscaled)",
+          "10/10",
+          "2.044",
+          "0.75",
+          "0.99",
+          "1.00",
+          "0.99",
+          "0.054",
+          "0.91\u00d7",
+          "0.0"
+        ]
+      ]
+    }
+  ],
+  "anomalies": []
+}

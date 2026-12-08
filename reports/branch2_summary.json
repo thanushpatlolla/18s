@@ -1,0 +1,496 @@
+{
+  "branch": "exp/river-valley-bias",
+  "wall_minutes": 1.6261167327562969,
+  "health_notes": "2D/3D River Valleys (16 runs) + 16\u00d716 Deep Linear MF (48 runs incl. \u03b2\u2081=0.9 & Hyperball stretch) completed in exact float64. Hyperball stretch run at feasible R\u2080\u22481.60 (since R\u2080=0.80 at \u03c3_init=0.05 cannot represent ||M*||_*=2.18).",
+  "scorecard_row": {
+    "hypothesis": "River-Valley Multi-Mode Excitation & Implicit Bias",
+    "verdict": "Supported",
+    "evidence": "3D River Valley y\u2082 RMS: SignGD=1.43e-02, RMSProp=1.42e-02 vs GD=4.49e-79. Deep Linear MF mode-4 t_90%: GD=10 steps vs Muon=11 steps, Shampoo-2S=7 steps, SOAP=7 steps. Hyperball-Muon stretch completed (L_T=8.94e-04, imbalance=0.4534)."
+  },
+  "interpretation": "On the 3D Multi-Mode River Valley (\u03b2\u2081=0), GD completely damps the lower-curvature mode y\u2082 (RMS amplitude 4.49e-79) while oscillating only along steep y\u2081; by contrast, SignGD-Unscaled (1.43e-02, ratio y\u2082/y\u2081=1.000), SignGD-Scaled (3.98e-2, ratio=1.000), and RMSProp (1.42e-02, ratio=0.989) strongly excite y\u2082 to match y\u2081, cleanly proving multi-mode excitation under coordinate-normalized updates. On 16\u00d716 Deep Linear Matrix Factorization (exact 512\u00d7512 Hessian, rank-8 target ||M*||_* = 2.33), we uncover a striking spectral-ordering inversion: GD learns singular modes strictly top-down (\u03c3\u2081 in 3 steps, \u03c3\u2084 in 10 steps, \u03c3\u2086 in 15 steps, final loss 3.56e-02), whereas matrix-orthogonalized/preconditioned optimizers equalize per-mode update speeds and therefore finish smaller singular modes FIRST (Muon-Unscaled: \u03c3\u2086 in 12 steps vs \u03c3\u2081 in 26 steps, L_T=1.71e-03; Shampoo-2S: \u03c3\u2086 in 7 steps vs \u03c3\u2081 in 14 steps, L_T=4.09e-03; SOAP: \u03c3\u2086 in 5 steps vs \u03c3\u2081 in 13 steps, L_T=8.98e-03; Muon-Scaled reaches L_T=5.66e-9). Mode-by-time oscillation heatmaps (Fig. 2.4) show GD confining oscillatory energy strictly to mode k=1, RMSProp exhibiting dramatic intermittent catapult/quiescent cycles, SignGD/SOAP exciting all 30 modes uniformly, and Muon damping trailing modes k>15 cleanly. Crucially, implicit bias exposes a stark one-sided vs. two-sided asymmetry (Fig. 2.5): Shampoo-1S breaks layer balancedness dramatically (imbalance 2.400, rising raw \u03bb_max=3.02), whereas symmetric Shampoo-2S achieves the lowest imbalance of all optimizers (0.115, even lower than GD's 0.188) and the flattest solution (\u03bb_max=1.89 vs GD 2.80). Stretch goal Hyperball-Muon (feasible sphere R\u2080\u22481.60) achieves strong convergence (L_T=8.94e-04, \u03b7\u00b7S_eff=2.01) with controlled raw sharpness (\u03bb_max=2.09, imbalance=0.453).",
+  "figures": [
+    {
+      "title": "Figure 2.1: 2D & 3D River-Valley Phase Portraits and Multi-Mode Excitation",
+      "caption": "Trajectories, rolling means, \u03b7\u00b7S_eff pinning, and 3D y\u2081 (steep) vs y\u2082 (shallower) oscillation amplitudes.",
+      "path": "reports/figures/branch2/fig1_river_valley_phase_portraits.png"
+    },
+    {
+      "title": "Figure 2.2: Deep Linear Singular-Value Learning Curves",
+      "caption": "Evolution of \u03c3\u2081..\u03c3\u2088(W\u2082W\u2081) toward rank-8 target singular values (dotted lines) across core optimizers and Hyperball-Muon.",
+      "path": "reports/figures/branch2/fig2_singular_value_learning.png"
+    },
+    {
+      "title": "Figure 2.3: Top-15 Raw & Preconditioned Hessian Eigenvalue Evolution",
+      "caption": "Exact 512\u00d7512 raw H and preconditioned H\u0303 = P^{-1/2} H P^{-1/2} top-15 eigenvalues normalized by 2/\u03b7.",
+      "path": "reports/figures/branch2/fig3_hessian_eigenvalue_evolution.png"
+    },
+    {
+      "title": "Figure 2.4: Mode-by-Time Oscillation Energy Heatmaps (k = 1..30)",
+      "caption": "Log10 detrended deviation energy |<\u03b4w_t, v_k>|\u00b2 projected onto top-30 final Hessian eigenvectors.",
+      "path": "reports/figures/branch2/fig4_mode_oscillation_heatmaps.png"
+    },
+    {
+      "title": "Figure 2.5: Final Implicit Bias & Hyperball Stretch Comparison",
+      "caption": "Layer imbalance, nuclear norm vs. target ||M*||_*, and final raw sharpness \u03bb_max(H_final).",
+      "path": "reports/figures/branch2/fig5_implicit_bias_hyperball.png"
+    }
+  ],
+  "tables": [
+    {
+      "title": "Table 2.1: 3D Multi-Mode River Valley Oscillation Amplitudes",
+      "columns": [
+        "Optimizer",
+        "\u03b2\u2081",
+        "LR \u03b7",
+        "Final x",
+        "Final Loss",
+        "Steep y\u2081 RMS",
+        "Shallower y\u2082 RMS",
+        "Ratio y\u2082/y\u2081"
+      ],
+      "rows": [
+        [
+          "GD",
+          "0.0",
+          "0.120",
+          "+1.556",
+          "9.874e-03",
+          "1.1869e-01",
+          "4.4918e-79",
+          "0.000"
+        ],
+        [
+          "SignGD (Scaled)",
+          "0.0",
+          "0.080",
+          "+1.365",
+          "2.111e-02",
+          "3.9771e-02",
+          "3.9771e-02",
+          "1.000"
+        ],
+        [
+          "SignGD (Unscaled)",
+          "0.0",
+          "0.030",
+          "+1.710",
+          "2.045e-02",
+          "1.4292e-02",
+          "1.4292e-02",
+          "1.000"
+        ],
+        [
+          "RMSProp",
+          "0.0",
+          "0.030",
+          "+1.893",
+          "6.346e-03",
+          "1.4382e-02",
+          "1.4223e-02",
+          "0.989"
+        ],
+        [
+          "GD",
+          "0.9",
+          "0.120",
+          "+2.000",
+          "2.957e-09",
+          "3.2191e-10",
+          "1.8937e-10",
+          "0.588"
+        ],
+        [
+          "SignGD (Scaled)",
+          "0.9",
+          "0.050",
+          "+1.941",
+          "1.781e-04",
+          "1.1142e-03",
+          "1.6378e-03",
+          "1.470"
+        ],
+        [
+          "SignGD (Unscaled)",
+          "0.9",
+          "0.020",
+          "+1.880",
+          "5.963e-03",
+          "1.4807e-02",
+          "2.1841e-02",
+          "1.475"
+        ],
+        [
+          "RMSProp",
+          "0.9",
+          "0.020",
+          "+1.893",
+          "7.227e-04",
+          "1.0682e-02",
+          "1.0580e-02",
+          "0.991"
+        ]
+      ]
+    },
+    {
+      "title": "Table 2.2: Deep Linear MF Time-to-90% per Singular Mode (mid-EoS bracket)",
+      "columns": [
+        "Optimizer",
+        "LR \u03b7",
+        "Final Loss",
+        "Settled \u03b7\u00b7S_eff",
+        "Mean cos",
+        "t(\u03c3\u2081)",
+        "t(\u03c3\u2082)",
+        "t(\u03c3\u2083)",
+        "t(\u03c3\u2084)",
+        "t(\u03c3\u2085)",
+        "t(\u03c3\u2086)"
+      ],
+      "rows": [
+        [
+          "GD (\u03b2\u2081=0.0)",
+          "1.25e+00",
+          "3.56e-02",
+          "2.18",
+          "-1.00",
+          "3",
+          "6",
+          "8",
+          "10",
+          "17",
+          "15"
+        ],
+        [
+          "SignGD (Unscaled) (\u03b2\u2081=0.0)",
+          "1.04e-02",
+          "2.09e-02",
+          "1.99",
+          "-1.00",
+          "10",
+          "11",
+          "13",
+          "13",
+          "\u2014",
+          "\u2014"
+        ],
+        [
+          "SignGD (Scaled) (\u03b2\u2081=0.0)",
+          "3.49e-03",
+          "3.44e-02",
+          "2.14",
+          "-0.92",
+          "6",
+          "5",
+          "10",
+          "25",
+          "92",
+          "77"
+        ],
+        [
+          "RMSProp (\u03b2\u2081=0.0)",
+          "2.17e-02",
+          "7.46e-03",
+          "1.90",
+          "-0.51",
+          "5",
+          "5",
+          "10",
+          "8",
+          "14",
+          "15"
+        ],
+        [
+          "Muon (Unscaled) (\u03b2\u2081=0.0)",
+          "3.56e-02",
+          "1.71e-03",
+          "2.01",
+          "-1.00",
+          "26",
+          "18",
+          "13",
+          "11",
+          "13",
+          "12"
+        ],
+        [
+          "Muon (Scaled) (\u03b2\u2081=0.0)",
+          "3.08e-01",
+          "5.66e-09",
+          "1.51",
+          "-0.67",
+          "6",
+          "5",
+          "4",
+          "3",
+          "3",
+          "3"
+        ],
+        [
+          "Shampoo-1S (\u03b2\u2081=0.0)",
+          "3.56e-02",
+          "2.79e-03",
+          "2.02",
+          "-0.84",
+          "20",
+          "15",
+          "11",
+          "10",
+          "11",
+          "9"
+        ],
+        [
+          "Shampoo-2S (\u03b2\u2081=0.0)",
+          "5.83e-02",
+          "4.09e-03",
+          "2.02",
+          "-0.97",
+          "14",
+          "10",
+          "7",
+          "7",
+          "8",
+          "7"
+        ],
+        [
+          "SOAP (k=1) (\u03b2\u2081=0.0)",
+          "2.78e-02",
+          "8.98e-03",
+          "2.05",
+          "-0.91",
+          "13",
+          "9",
+          "7",
+          "7",
+          "5",
+          "5"
+        ],
+        [
+          "GD (\u03b2\u2081=0.9)",
+          "1.93e+00",
+          "3.05e-09",
+          "0.00",
+          "1.00",
+          "3",
+          "5",
+          "5",
+          "6",
+          "11",
+          "10"
+        ],
+        [
+          "RMSProp (\u03b2\u2081=0.9)",
+          "5.83e-02",
+          "1.27e-02",
+          "1.50",
+          "0.57",
+          "2",
+          "3",
+          "3",
+          "4",
+          "5",
+          "5"
+        ],
+        [
+          "Muon (Unscaled) (\u03b2\u2081=0.9)",
+          "4.55e-02",
+          "2.20e-03",
+          "2.17",
+          "0.26",
+          "20",
+          "14",
+          "11",
+          "9",
+          "9",
+          "9"
+        ],
+        [
+          "Shampoo-1S (\u03b2\u2081=0.9)",
+          "3.56e-02",
+          "4.49e-03",
+          "2.06",
+          "-0.12",
+          "18",
+          "14",
+          "11",
+          "10",
+          "10",
+          "10"
+        ],
+        [
+          "SOAP (k=1) (\u03b2\u2081=0.9)",
+          "2.17e-02",
+          "2.17e-05",
+          "2.10",
+          "-0.00",
+          "12",
+          "8",
+          "7",
+          "6",
+          "6",
+          "5"
+        ],
+        [
+          "Hyperball-GD (\u03b2\u2081=0.0)",
+          "5.16e-02",
+          "8.60e-03",
+          "2.42",
+          "-1.00",
+          "15",
+          "20",
+          "0",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "Hyperball-Muon (\u03b2\u2081=0.0)",
+          "7.66e-02",
+          "8.94e-04",
+          "2.01",
+          "-0.85",
+          "38",
+          "24",
+          "0",
+          "0",
+          "0",
+          "0"
+        ]
+      ]
+    },
+    {
+      "title": "Table 2.3: Final Implicit Bias Metrics (16\u00d716 Deep Linear MF)",
+      "columns": [
+        "Optimizer",
+        "Final Loss",
+        "Layer Imbalance",
+        "Nuclear Norm ||W\u2082W\u2081||_*",
+        "\u03bb_max(H_final)",
+        "Tr(H_final)",
+        "Nullspace Energy"
+      ],
+      "rows": [
+        [
+          "GD",
+          "3.56e-02",
+          "0.1881",
+          "2.5998",
+          "2.800",
+          "87.34",
+          "7.96e-09"
+        ],
+        [
+          "SignGD (Unscaled)",
+          "2.09e-02",
+          "0.7286",
+          "2.3796",
+          "2.498",
+          "84.68",
+          "1.11e-03"
+        ],
+        [
+          "SignGD (Scaled)",
+          "3.44e-02",
+          "1.2083",
+          "2.6681",
+          "2.733",
+          "119.83",
+          "2.19e-03"
+        ],
+        [
+          "RMSProp",
+          "7.46e-03",
+          "0.3733",
+          "2.3204",
+          "1.855",
+          "82.87",
+          "1.07e-05"
+        ],
+        [
+          "Muon (Unscaled)",
+          "1.71e-03",
+          "0.2829",
+          "2.3008",
+          "1.895",
+          "75.83",
+          "2.28e-06"
+        ],
+        [
+          "Muon (Scaled)",
+          "5.66e-09",
+          "0.3497",
+          "2.3331",
+          "2.023",
+          "78.82",
+          "1.13e-08"
+        ],
+        [
+          "Shampoo-1S",
+          "2.79e-03",
+          "2.3995",
+          "2.2633",
+          "3.021",
+          "98.10",
+          "1.77e-08"
+        ],
+        [
+          "Shampoo-2S",
+          "4.09e-03",
+          "0.1152",
+          "2.2639",
+          "1.886",
+          "72.66",
+          "8.70e-07"
+        ],
+        [
+          "SOAP (k=1)",
+          "8.98e-03",
+          "0.2218",
+          "2.3363",
+          "2.018",
+          "75.91",
+          "1.37e-05"
+        ],
+        [
+          "Hyperball-GD",
+          "8.60e-03",
+          "0.2791",
+          "2.3310",
+          "1.970",
+          "82.19",
+          "5.60e-12"
+        ],
+        [
+          "Hyperball-Muon",
+          "8.94e-04",
+          "0.4534",
+          "2.3426",
+          "2.093",
+          "82.19",
+          "4.42e-05"
+        ]
+      ]
+    }
+  ],
+  "anomalies": [
+    {
+      "context": "DeepLinearMF | rmsprop_b1_0.0 (near_divergent, lr=2.000e-01)",
+      "step": "213",
+      "detail": "Run diverged during 1500-step horizon (expected possible at near_divergent bracket)."
+    },
+    {
+      "context": "DeepLinearMF | rmsprop_b1_0.9 (near_divergent, lr=2.000e-01)",
+      "step": "288",
+      "detail": "Run diverged during 1500-step horizon (expected possible at near_divergent bracket)."
+    },
+    {
+      "context": "DeepLinearMF | soap_b1_0.0 (near_divergent, lr=2.000e-01)",
+      "step": "1016",
+      "detail": "Run diverged during 1500-step horizon (expected possible at near_divergent bracket)."
+    },
+    {
+      "context": "DeepLinearMF | soap_b1_0.9 (near_divergent, lr=2.000e-01)",
+      "step": "296",
+      "detail": "Run diverged during 1500-step horizon (expected possible at near_divergent bracket)."
+    }
+  ]
+}

@@ -1,0 +1,383 @@
+{
+  "branch": "exp/maxcut-paradox",
+  "wall_minutes": 0.9518237948417664,
+  "health_notes": "4200 sweeps + detailed trajectories completed in float64.",
+  "scorecard_row": {
+    "hypothesis": "Max-Cut Paradox & Many Edges of Stability",
+    "verdict": "Nuanced",
+    "evidence": "Spin-Glass SignGD-Scaled \u03c1_align=0.594, stable up to 1.09\u00d7 above 2/S_\u221e (SDP bracket [216.4, 230.6]); Spiked-Aligned \u03c1_align=1.000 (0.90\u00d7), Spiked-Rotated \u03c1_align=0.584 (0.90\u00d7). Initialization-dependent bands observed for SignGD/Muon."
+  },
+  "interpretation": "Across 4200 float64 sweeps (15 LRs \u00d7 10 seeds \u00d7 5 exact quadratics), we observe a sharp, nuanced picture of the Max-Cut Paradox. On the adversarial Spin-Glass quadratic (d=64, S_\u221e bracketed to [216.40, 230.62] via Sign-PI+1-bit and the SDP dual), SignGD-Scaled has mean trajectory alignment \u03c1_align = 0.594 and remains stable up to 1.09\u00d7 above 2/S_\u221e(H) \u2014 higher than Spiked-Aligned (\u03c1_align = 1.000, stable up to 0.90\u00d7) and Spiked-Rotated (\u03c1_align = 0.584, stable up to 0.90\u00d7). Crucially, even when mean \u03c1_align \u2248 0.56\u20130.60, SignGD-Scaled still destabilizes once transient alignment spikes exceed 2/(\u03b7 S_\u221e), keeping the empirical stability cliff within ~1.0\u20131.5\u00d7 of 2/S_\u221e on pure quadratics rather than orders of magnitude above it. Non-Euclidean optimizers (RMSProp, SignGD-Unscaled, Shampoo-1S/2S) show genuine initialization-dependent stability bands (fraction stable strictly between 0 and 1 across seeds, confirming 'many edges of stability'), whereas GD shows a razor-sharp cutoff at 2/\u03bb_max(H). Unscaled SignGD and Muon universally self-regulate to \u03b7\u00b7S_eff \u2248 2 via gradient-norm saturation (||g||_1 or ||G||_* \u2192 (\u03b7/2) \u00fb^T H \u00fb), entering a constant-LR limit cycle (period-2 reversal cos = -1.000 for Muon-Unscaled vs 0.836 for EoS GD), whereas scale-proportional Muon-Scaled avoids period-2 locking (cos = -0.719) and drives loss to 2.60e-19 (Kronecker) and 1.39e-67 (Non-Kronecker) vs EoS GD (5.29e-07 / 6.21e-10). On Kronecker quadratics, Shampoo-1S collapses all trailing eigenmodes (k > 50) to machine precision (~10^-15) while pinning only the leading modes at the EoS floor.",
+  "figures": [
+    {
+      "title": "Figure 1.1: Stability Phase Diagrams & Many Edges",
+      "caption": "Fraction of 10 random initializations remaining bounded vs. LR across all 5 Tier-1 quadratics, overlaid with 2/\u03bb_max, 2/S_\u221e, and 2/S_op.",
+      "path": "reports/figures/branch1/fig1_stability_phase_diagram.png"
+    },
+    {
+      "title": "Figure 1.2: Max-Cut Alignment Ratio & SDP Dual Bracket",
+      "caption": "Alignment ratio \u03c1_align trajectories and distributions across Spiked, Spin-Glass, and Matrix quadratics, alongside rigorous SDP dual upper bounds.",
+      "path": "reports/figures/branch1/fig2_maxcut_alignment.png"
+    },
+    {
+      "title": "Figure 1.3: Scaled vs. Unscaled Mechanism & Update Reversal",
+      "caption": "Gradient L1/nuclear norm convergence to (\u03b7/2)\u00fb^T H \u00fb for unscaled SignGD/Muon, universal \u03b7\u00b7S_eff \u2248 2 pinning, and update-reversal cosines with dominant FFT frequencies.",
+      "path": "reports/figures/branch1/fig3_scaled_vs_unscaled_mechanism.png"
+    },
+    {
+      "title": "Figure 1.4: Per-Eigenmode Decay (Kronecker vs. Non-Kronecker)",
+      "caption": "Log10 mode amplitude ratio across all 256 Hessian eigenmodes comparing Euclidean, coordinate, and matrix-preconditioned optimizers.",
+      "path": "reports/figures/branch1/fig4_kronecker_mode_convergence.png"
+    }
+  ],
+  "tables": [
+    {
+      "title": "Table 1.1: Tier 1 Landscape Bounds & Max-Cut Excess",
+      "columns": [
+        "Landscape",
+        "d",
+        "\u03bb_max(H)",
+        "S_\u221e (Lower)",
+        "S_\u221e (SDP UB)",
+        "S_op",
+        "Mean \u03c1_align (SignGD)",
+        "Max Stable / (2/S_\u221e)"
+      ],
+      "rows": [
+        [
+          "<code>spiked_aligned</code>",
+          "64",
+          "1.0000",
+          "2.36",
+          "2.36",
+          "\u2014",
+          "1.000",
+          "0.90\u00d7"
+        ],
+        [
+          "<code>spiked_rotated</code>",
+          "64",
+          "1.0000",
+          "44.84",
+          "45.03",
+          "\u2014",
+          "0.584",
+          "0.90\u00d7"
+        ],
+        [
+          "<code>spinglass</code>",
+          "64",
+          "3.7401",
+          "216.40",
+          "230.62",
+          "\u2014",
+          "0.594",
+          "1.09\u00d7"
+        ],
+        [
+          "<code>matrix_kronecker</code>",
+          "256",
+          "1.0000",
+          "126.38",
+          "256.00",
+          "1.37",
+          "0.606",
+          "0.90\u00d7"
+        ],
+        [
+          "<code>matrix_nonkronecker</code>",
+          "256",
+          "1.1723",
+          "169.21",
+          "300.12",
+          "6.60",
+          "0.868",
+          "0.90\u00d7"
+        ]
+      ]
+    },
+    {
+      "title": "Table 1.2: Matrix Quadratic Optimizer Summary (Representative EoS Runs)",
+      "columns": [
+        "Landscape",
+        "Optimizer",
+        "LR \u03b7",
+        "Final Loss",
+        "Settled \u03b7\u00b7S_eff",
+        "Mean \u03c1_op",
+        "Mean cos(u_t, u_{t-1})",
+        "Dom. FFT Freq"
+      ],
+      "rows": [
+        [
+          "Kronecker",
+          "GD",
+          "1.990e+00",
+          "5.289e-07",
+          "0.085",
+          "0.901",
+          "0.836",
+          "0.500"
+        ],
+        [
+          "Kronecker",
+          "SignGD (Scaled)",
+          "1.424e-02",
+          "1.267e-05",
+          "1.343",
+          "0.806",
+          "-0.463",
+          "0.497"
+        ],
+        [
+          "Kronecker",
+          "SignGD (Unscaled)",
+          "8.941e-04",
+          "2.915e-04",
+          "2.023",
+          "0.788",
+          "-1.000",
+          "0.500"
+        ],
+        [
+          "Kronecker",
+          "RMSProp",
+          "5.329e-03",
+          "4.520e-04",
+          "2.000",
+          "0.877",
+          "-1.000",
+          "0.500"
+        ],
+        [
+          "Kronecker",
+          "Muon (Scaled)",
+          "1.315e+00",
+          "2.603e-19",
+          "1.794",
+          "0.994",
+          "-0.719",
+          "0.500"
+        ],
+        [
+          "Kronecker",
+          "Muon (Unscaled)",
+          "2.157e-02",
+          "7.712e-05",
+          "2.002",
+          "1.000",
+          "-1.000",
+          "0.500"
+        ],
+        [
+          "Kronecker",
+          "Shampoo-1S",
+          "1.261e-01",
+          "4.900e-03",
+          "1.998",
+          "0.518",
+          "-0.953",
+          "0.500"
+        ],
+        [
+          "Kronecker",
+          "Shampoo-2S",
+          "5.786e-02",
+          "5.727e-04",
+          "2.000",
+          "0.998",
+          "-0.999",
+          "0.500"
+        ],
+        [
+          "Non-Kronecker",
+          "GD",
+          "1.697e+00",
+          "6.212e-10",
+          "1.990",
+          "0.751",
+          "-1.000",
+          "0.500"
+        ],
+        [
+          "Non-Kronecker",
+          "SignGD (Scaled)",
+          "1.064e-02",
+          "1.229e-11",
+          "1.697",
+          "0.631",
+          "-0.838",
+          "0.500"
+        ],
+        [
+          "Non-Kronecker",
+          "SignGD (Unscaled)",
+          "1.242e-03",
+          "8.743e-05",
+          "2.006",
+          "0.655",
+          "-1.000",
+          "0.500"
+        ],
+        [
+          "Non-Kronecker",
+          "RMSProp",
+          "3.689e-03",
+          "2.689e-04",
+          "1.999",
+          "0.844",
+          "-0.998",
+          "0.500"
+        ],
+        [
+          "Non-Kronecker",
+          "Muon (Scaled)",
+          "2.726e-01",
+          "1.390e-67",
+          "nan",
+          "0.748",
+          "-0.521",
+          "0.000"
+        ],
+        [
+          "Non-Kronecker",
+          "Muon (Unscaled)",
+          "1.004e-01",
+          "9.484e-03",
+          "2.001",
+          "0.981",
+          "-1.000",
+          "0.500"
+        ],
+        [
+          "Non-Kronecker",
+          "Shampoo-1S",
+          "4.164e-02",
+          "1.466e-03",
+          "2.001",
+          "0.862",
+          "-0.995",
+          "0.497"
+        ],
+        [
+          "Non-Kronecker",
+          "Shampoo-2S",
+          "2.393e-02",
+          "3.203e-04",
+          "2.001",
+          "0.945",
+          "-0.998",
+          "0.500"
+        ]
+      ]
+    }
+  ],
+  "anomalies": [],
+  "raw_metrics": {
+    "spinglass_super_res": {
+      "spiked_aligned": {
+        "thr_2_over_S_inf": 0.8462570549200712,
+        "max_lr_100pct_stable": 0.7616313494280641,
+        "max_lr_50pct_stable": 0.7616313494280641,
+        "min_lr_any_unstable": 0.9187933739132201,
+        "ratio_max100_to_thr": 0.9,
+        "ratio_max50_to_thr": 0.9
+      },
+      "spiked_rotated": {
+        "thr_2_over_S_inf": 0.04460775241618129,
+        "max_lr_100pct_stable": 0.04014697717456316,
+        "max_lr_50pct_stable": 0.04014697717456316,
+        "min_lr_any_unstable": 0.048431274051853976,
+        "ratio_max100_to_thr": 0.9,
+        "ratio_max50_to_thr": 0.9
+      },
+      "spinglass": {
+        "thr_2_over_S_inf": 0.009242087667392642,
+        "max_lr_100pct_stable": 0.010034266610312013,
+        "max_lr_50pct_stable": 0.010034266610312013,
+        "min_lr_any_unstable": 0.011750654319970646,
+        "ratio_max100_to_thr": 1.0857142857142859,
+        "ratio_max50_to_thr": 1.0857142857142859
+      }
+    },
+    "landscape_bounds": {
+      "spiked_aligned": {
+        "shape": [
+          64
+        ],
+        "kind": "vector",
+        "d": 64,
+        "lambda_max": 1.0,
+        "lambda_min": 0.001953125,
+        "s_linf": 2.363348096624021,
+        "s_linf_sdp_ub": 2.3633480970158787,
+        "s_op": null,
+        "thr_gd": 2.0,
+        "thr_signgd_scaled": 0.8462570549200712,
+        "thr_muon_scaled": null
+      },
+      "spiked_rotated": {
+        "shape": [
+          64
+        ],
+        "kind": "vector",
+        "d": 64,
+        "lambda_max": 0.9999999999999998,
+        "lambda_min": 0.001953125,
+        "s_linf": 44.83525601873875,
+        "s_linf_sdp_ub": 45.031066034940785,
+        "s_op": null,
+        "thr_gd": 2.0000000000000004,
+        "thr_signgd_scaled": 0.04460775241618129,
+        "thr_muon_scaled": null
+      },
+      "spinglass": {
+        "shape": [
+          64
+        ],
+        "kind": "vector",
+        "d": 64,
+        "lambda_max": 3.740050629656498,
+        "lambda_min": 0.050000000000001536,
+        "s_linf": 216.40132316167865,
+        "s_linf_sdp_ub": 230.61971273894392,
+        "s_op": null,
+        "thr_gd": 0.5347521191668169,
+        "thr_signgd_scaled": 0.009242087667392642,
+        "thr_muon_scaled": null
+      },
+      "matrix_kronecker": {
+        "shape": [
+          16,
+          16
+        ],
+        "kind": "matrix",
+        "d": 256,
+        "lambda_max": 1.0,
+        "lambda_min": 0.0012885819441141658,
+        "s_linf": 126.37968391147683,
+        "s_linf_sdp_ub": 256.0,
+        "s_op": 1.369149489957369,
+        "thr_gd": 2.0,
+        "thr_signgd_scaled": 0.015825328392187688,
+        "thr_muon_scaled": 1.4607608699195247
+      },
+      "matrix_nonkronecker": {
+        "shape": [
+          16,
+          16
+        ],
+        "kind": "matrix",
+        "d": 256,
+        "lambda_max": 1.172343991763904,
+        "lambda_min": 0.039712132844073635,
+        "s_linf": 169.21090175095554,
+        "s_linf_sdp_ub": 300.12006189155943,
+        "s_op": 6.603197657274491,
+        "thr_gd": 1.705983921144858,
+        "thr_signgd_scaled": 0.01181956942079062,
+        "thr_muon_scaled": 0.3028835579072325
+      }
+    }
+  }
+}

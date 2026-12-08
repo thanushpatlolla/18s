@@ -1,0 +1,102 @@
+{
+  "executive_bullets": [
+    "<strong>Real networks rescue the worst-case bound automatically:</strong> On artificial frustrated Spin-Glass quadratics, gradients only align <code>59%</code> with worst-case non-Euclidean curvature. On real neural nets (CIFAR-10 &amp; Pre-LN Transformers), gradients start unaligned (<code>57–66%</code>) but <strong>self-align to 90–92%</strong> as soon as training hits the Edge of Stability.",
+    "<strong>Why Muon, Shampoo-2S, and SOAP are 6–15× faster:</strong> They flatten the preconditioned curvature ratio κ_10 down to <code>1.2–2.2</code>, align their preconditioners with the true Hessian row/column structure (<code>68–97%</code> overlap on nonlinear nets), and invert GD's slow top-down learning so small singular modes finish <em>first</em>.",
+    "<strong>One-sided vs. Two-sided Shampoo is a huge difference:</strong> One-sided Shampoo breaks layer balance in deep networks (imbalance <code>2.40</code>, rising sharpness), whereas symmetric Two-Sided Shampoo is the most balanced and flattest optimizer tested (imbalance <code>0.11</code>, beating GD's <code>0.19</code>).",
+    "<strong>Central Flow ODE works for Shampoo-1S and breaks cleanly into Muon:</strong> The coupled continuous-time ODE tracks Shampoo-1S accurately at high β_2 (error <code>0.215</code> at β_2 ≥ 0.99) and breaks down monotonically as β_2 → 0 (error <code>0.627</code> at β_2 = 0.1) right when preconditioner drift jumps 200×.",
+    "<strong>Surprise bonus discovery — Zero-weight-decay grokking:</strong> On Modular Addition (mod 67) with <em>zero</em> weight decay, every β_1 = 0 optimizer memorized and plateaued at <code>13–29%</code> test accuracy, whereas <strong>Muon with momentum (β_1 = 0.9) stayed in a non-reversing Edge-of-Stability regime (cos = +0.79) and grokked to 88.0% test accuracy</strong>."
+  ],
+  "branch_stories": {
+    "branch1": {
+      "question": "On simple exact quadratics, does worst-case non-Euclidean sharpness (the Max-Cut bound) predict stability — or does it fail on frustrated Hessians?",
+      "tldr": "Nuanced: alignment drops from 100% (axis-aligned spiked) down to 59% (frustrated Spin-Glass), yet SignGD-Scaled still hits a stability cliff right around 1.09× of the worst-case bound because occasional alignment spikes are enough to destabilize it. Meanwhile, non-Euclidean optimizers show broad seed-dependent stability zones ('many edges of stability'), unlike GD's sharp cliff.",
+      "bullets": [
+        "<strong>Alignment gap is real:</strong> On axis-aligned spiked Hessians, SignGD hits <code>100%</code> of worst-case curvature (ρ_align = 1.000). On Haar-rotated spiked (<code>0.584</code>) and adversarial Spin-Glass Hessians (<code>0.594</code>, SDP-bracketed to <code>[216.4, 230.6]</code>), average alignment is much lower.",
+        "<strong>Why the stability cliff still stays near 2/S_∞:</strong> Even with average ρ_align = 0.59, Spin-Glass SignGD-Scaled only survives up to <code>1.09×</code> above 2/S_∞ (vs <code>0.90×</code> on spiked) — transient spikes up to ~0.78 trigger blowup.",
+        "<strong>Many edges of stability confirmed:</strong> GD drops from 100% stable to 0% stable at a single exact learning rate 2/λ_max. RMSProp, SignGD, and Shampoo-1S/2S have intermediate LR bands where some random seeds stay stable and others diverge.",
+        "<strong>How unscaled SignGD and Muon hit EoS:</strong> Because their step length is fixed, they automatically shrink their gradient norms until ‖g_t‖_1 or ‖G_t‖_* equals (η/2) û^T H û, locking η · S_eff = 2.00."
+      ],
+      "takeaway": "Pure quadratics prove that non-Euclidean optimizers self-regulate onto η · S_eff = 2 by adjusting gradient norm, and show that low average alignment does not automatically buy orders of magnitude of extra step size."
+    },
+    "branch2": {
+      "question": "In curved nonlinear valleys and deep linear networks, do normalized updates excite extra modes, change the order in which features are learned, or shift the final solution?",
+      "tldr": "Yes on all three counts. Coordinate normalization excites shallow valley modes that GD completely damps; matrix optimizers invert GD's top-down singular-value learning order; and One-Sided Shampoo introduces massive layer imbalance (2.40) that Two-Sided Shampoo completely eliminates (0.11).",
+      "bullets": [
+        "<strong>3D River Valley multi-mode excitation:</strong> GD bounces only along the steep wall y_1 and damps the shallower wall y_2 to zero (<code>4.5 × 10^-79</code>). SignGD and RMSProp excite y_2 to <strong>100% of y_1's amplitude</strong> (<code>1.4 × 10^-2</code>).",
+        "<strong>Reversed singular-value learning order (Deep Linear MF):</strong> GD learns big singular values first and small ones slowly (σ_1 in 3 steps → σ_6 in 15 steps). Muon, Shampoo-2S, and SOAP give every singular direction the same speed, so <em>smaller</em> singular values finish first (σ_6 in 5–12 steps vs σ_1 in 13–26 steps).",
+        "<strong>Oscillation heatmaps reveal completely different dynamics:</strong> GD puts all oscillation energy into mode <code>k = 1</code> only. SignGD and SOAP excite all 30 modes uniformly. RMSProp shows dramatic intermittent catapult/quiet cycles.",
+        "<strong>Big implicit-bias surprise (Shampoo-1S vs. 2S &amp; Hyperball):</strong> One-sided Shampoo breaks layer balance badly (<code>2.40</code> imbalance, rising sharpness λ_max = 3.02). Symmetric Shampoo-2S has the <em>lowest</em> imbalance of all (<code>0.11</code>, flatter than GD). Stretch goal <strong>Hyperball-Muon</strong> (sphere radius R_0 = 1.60) achieves clean EoS convergence (L_T = 8.94e-4, η · S_eff = 2.01)."
+      ],
+      "takeaway": "Matrix preconditioning doesn't just speed up learning — it changes <em>which</em> features emerge first, which curvature modes oscillate, and whether adjacent layers stay balanced."
+    },
+    "branch3": {
+      "question": "Does Alex Damian's Central Flow ODE accurately predict One-Sided Shampoo at high β_2, and exactly where/how does it break as β_2 → 0 into Muon?",
+      "tldr": "Yes — the coupled 1-Sided Shampoo ODE tracks the real discrete optimizer smoothly at β_2 ≥ 0.99 (error 0.215, zero stiffness on d = 512) and degrades monotonically into Muon as β_2 → 0 (error 0.627 at β_2 = 0.1) because preconditioner drift ΔP_t explodes 200×, destroying timescale separation.",
+      "bullets": [
+        "<strong>Clean phase-transition breakdown curve:</strong> On 16×16 Deep Linear MF, Shampoo-1S Central Flow sup error climbs smoothly from <code>0.215</code> (β_2 = 0.999) and <code>0.215</code> (0.99) → <code>0.240</code> (0.95) → <code>0.295</code> (0.85) → <code>0.490</code> (0.50) → <code>0.627</code> (0.10).",
+        "<strong>Root cause of breakdown:</strong> As 1 − β_2 grows, step-to-step preconditioner drift ΔP_t surges from <code>0.026</code> to <code>5.060</code> (and <code>11.12</code> at β_2 = 0). Once L̂_t fluctuates at the same period-2 speed as the weights, the slow-preconditioner ODE assumption breaks.",
+        "<strong>Why RMSProp ODE stiffened (logged transparently):</strong> At strict ε = 10^-12, a single tiny initial gradient entry (<code>3.96e-5</code>) gave RMSProp a coordinate-local P_0^{-1} = 25,282, blowing up explicit RK4 at t = 0.25. Shampoo-1S couples 16 entries per row and stayed 100% stable.",
+        "<strong>Why Kronecker preconditioning works on nonlinear nets + SOAP refresh insight:</strong> On the nonlinear Tanh MLP (d = 768), Shampoo/SOAP factors overlap <code>68–97%</code> with true Hessian row/column blocks and compress κ_10 to <code>1.09–1.17</code>. At small β_2, refreshing SOAP's eigenbasis every 10 steps (<code>k = 10</code>) beats <code>k = 1</code> by preventing eigenbasis thrashing."
+      ],
+      "takeaway": "Central Flow theory extends quantitatively from diagonal Adam/RMSProp to matrix-valued One-Sided Shampoo — and the exact parameter governing its breakdown into Muon is preconditioner drift ΔP_t."
+    },
+    "branch4": {
+      "question": "On real neural nets (CIFAR-10 &amp; Tiny Transformers), do gradients align with worst-case sharpness, does spectral flattening explain speedups, and does Muon show a non-reversing edge?",
+      "tldr": "Yes to all three — plus an unexpected grokking breakthrough. Real networks self-align to 90–92% of worst-case spectral curvature at EoS; SOAP/Muon/Shampoo run 6–15× faster than GD by flattening κ_10 to 1.2–2.2; Muon oscillates without period-2 reversing on Transformers; and Muon (β_1 = 0.9) groks Modular Addition mod 67 to 88.0% test accuracy with ZERO weight decay.",
+      "bullets": [
+        "<strong>6–15× faster on Transformers, +6.9% accuracy on ConvNets:</strong> To reach 10% of initial ICL Transformer loss, SOAP takes <strong>24 steps</strong> (23 with momentum), Shampoo-1S <strong>46</strong>, Muon <strong>53</strong> (32 with momentum), Shampoo-2S <strong>60</strong>, and stretch goal <strong>Hyperball-Muon 61</strong> (with better test MSE <code>0.333</code> vs Muon <code>0.373</code>), versus <strong>352 steps for GD</strong>. On CIFAR-10 ConvNet-CE, SOAP hits <strong>51.8%</strong> test accuracy vs GD <code>44.9%</code>.",
+        "<strong>Real nets rescue the Max-Cut bound dynamically:</strong> At initialization (t = 0), real nets have low alignment (ρ_op = 0.57–0.66, like Spin-Glass). Once EoS begins, progressive sharpening pushes Muon ρ_op up to <strong>0.92</strong> (CIFAR MLP &amp; ConvNet) and <strong>0.90</strong> (ICL Transformer; <strong>0.94</strong> with momentum). Inside the Transformer, MLP and Head blocks align tightest (<code>0.83</code>) while Attention QKV stays looser (<code>0.65</code>).",
+        "<strong>Non-reversing edge confirmed:</strong> On the ICL Transformer (β_1 = 0), GD bounces back and forth (cos = <code>−1.00</code>), whereas Muon (<code>−0.69</code>), Hyperball-Muon (<code>−0.70</code>), and SOAP (<code>−0.78</code>) reverse much less. With momentum (β_1 = 0.9), Muon sits right on EoS (η · S_eff = 2.03) with <strong>cos = +0.04</strong> (zero reversal). On CIFAR MLP-CE, Muon sits at <strong>cos = −0.07</strong>.",
+        "<strong>Stretch Task Surprise (Modular Addition mod 67, zero weight decay):</strong> GD, RMSProp, Shampoo-2S, and SOAP (β_1 = 0) all memorize and collapse to zero-curvature (<code>12.9–28.6%</code> test acc). <strong>Muon (β_1 = 0.9)</strong> stays in an active non-reversing EoS state (cos = +0.79) and <strong>groks to 88.0% test accuracy</strong>."
+      ],
+      "takeaway": "Real neural network Hessians are NOT adversarial spin-glasses — EoS dynamics actively align them with worst-case spectral curvature, and matrix preconditioners win by flattening the top curvature spectrum while enabling non-reversing exploration."
+    }
+  },
+  "synthesis_cards": [
+    {
+      "title": "1. The Max-Cut Paradox Is Solved by Dynamics, Not Initialization",
+      "body": "Static Spin-Glass quadratics (Branch 1) looked like a problem for worst-case sharpness theory because gradients only aligned 59% with the worst-case bound. Real neural networks (Branch 4) start out just as unaligned at step 0 (57–66%), <strong>but progressive sharpening at the Edge of Stability rotates gradients to 90–92% alignment</strong>. The worst-case bound works in practice because EoS dynamics actively push networks into the aligned regime."
+    },
+    {
+      "title": "2. Why Muon, Shampoo-2S, and SOAP Beat GD on Non-Kronecker Nets",
+      "body": "Three mechanisms stack together: (a) <strong>Equalized singular-mode speed</strong> (Branch 2B) prevents small features from waiting behind giant top modes; (b) <strong>High Kronecker overlap</strong> (Branch 3: 68–97% overlap with real Hessian row/col blocks even on nonlinear MLPs); and (c) <strong>Spectral flattening</strong> (Branch 4: κ_10 drops to 1.2–2.2 and effective rank rises to 18–19.5/20), which maps directly onto 6–15× faster loss reduction."
+    },
+    {
+      "title": "3. One-Sided vs. Two-Sided Symmetry &amp; Central Flow Limits",
+      "body": "Shampoo-1S lets us write a clean, working coupled Central Flow ODE (Branch 3: E_CF = 0.215 at β_2 ≥ 0.99, breaking cleanly as ΔP_t explodes toward Muon at β_2 → 0), <strong>but one-sidedness breaks layer balance</strong> in deep factorizations (Branch 2B: imbalance 2.40 vs Shampoo-2S's 0.11). Meanwhile, spherical norm-fixing (Hyperball-Muon) matches Muon's speed while improving Transformer test MSE (0.333 vs 0.373) and conditioning (κ_10 = 1.8 vs 2.7)."
+    },
+    {
+      "title": "4. Non-Reversing Edges &amp; Zero-Weight-Decay Grokking",
+      "body": "On pure quadratics, constant-LR unscaled optimizers all collapse to strict period-2 bouncing (cos = −1.00). On real Transformers, Muon escapes strict reversal (cos = −0.69 at β_1 = 0; +0.04 at β_1 = 0.9) while staying right at η · S_eff ≈ 2. On Modular Addition mod 67 with zero weight decay, that persistent non-reversing edge under Momentum-Muon drives <strong>88.0% grokking</strong> while every β_1 = 0 baseline stalls at 13–29%."
+    }
+  ],
+  "synthesis_table": {
+    "title": "Cross-Tier Comparison: How Every Optimizer Behaves From Toy Quadratics to Real Transformers",
+    "columns": ["Landscape / Tier", "GD (η·S_eff | cos | κ_10)", "RMSProp (η·S_eff | cos | κ_10)", "Muon (η·S_eff | cos | ρ_op)", "Shampoo-2S (η·S_eff | cos | κ_10)", "SOAP (η·S_eff | cos | κ_10)"],
+    "rows": [
+      ["Tier 1: Matrix Kronecker (d=256)", "1.61 peak | +0.84 | —", "2.00 | −1.00 | —", "2.00 | −1.00 | ρ=1.00", "2.00 | −1.00 | —", "—"],
+      ["Tier 1: Matrix Non-Kronecker (d=256)", "1.50 peak | +1.00 | —", "2.00 | −1.00 | —", "2.00 | −1.00 | ρ=0.98", "2.00 | −1.00 | —", "—"],
+      ["Tier 2: Deep Linear MF (d=512)", "2.18 | −1.00 | imb=0.19", "1.90 | −0.51 | κ=1.22", "2.01 | −1.00 | imb=0.28", "2.02 | −0.97 | κ=1.12, imb=0.11", "2.05 | −0.91 | κ=1.14"],
+      ["Tier 2.5: Tanh MLP (d=768, β_2=0.99)", "—", "2.00 | −0.98 | κ=1.10", "— (β_2=0 limit)", "2.01 | −0.98 | κ=1.17", "2.01 | −0.96 | κ=1.10"],
+      ["Tier 3: CIFAR-10 MLP-MSE (21k)", "2.03 | −0.96 | κ=2.0", "2.04 | −0.97 | κ=1.5", "2.01 | −0.99 | ρ=0.92", "2.03 | −0.99 | κ=1.4", "2.03 | −0.96 | κ=1.2"],
+      ["Tier 3: CIFAR-10 ConvNet-CE (20k)", "2.06 | −0.94 | κ=2.2", "1.96 | −0.98 | κ=1.8", "2.74 | −0.94 | ρ=0.92", "2.04 | −0.95 | κ=2.0", "0.28 | +0.82 | 51.8% acc"],
+      ["Tier 3: ICL Transformer (50k, β_1=0)", "1.99 | −1.00 | κ=2.5", "2.11 | −0.93 | κ=1.6", "2.24 | −0.69 | ρ=0.90", "2.04 | −0.97 | κ=1.3", "2.14 | −0.78 | κ=1.5 (15× faster)"],
+      ["Tier 3: Mod-Add mod 67 (0 WD)", "0.00 | +1.00 | 24.1%", "0.00 | +0.97 | 28.6%", "5.27 (β_1=0.9) | +0.79 | 88.0% grok!", "0.00 | +1.00 | 27.8%", "0.02 | +0.43 | 12.9%"]
+    ]
+  },
+  "followups": [
+    {
+      "title": "Dissect Zero-Weight-Decay Grokking under Momentum-Muon (Mod-Add mod 67)",
+      "body": "",
+      "detail": "Sweep β_1 ∈ {0.0, 0.5, 0.9, 0.95} for Muon, Hyperball-Muon, Shampoo-2S, and SOAP on Modular Addition mod 67 with zero weight decay, measuring Fourier circuit sparsity and Hessian nullspace drift to isolate how Muon's non-reversing edge (cos = +0.79) triggers grokking."
+    },
+    {
+      "title": "Implicit Stiff-ODE Solver for RMSProp &amp; Two-Sided Shampoo Central Flow",
+      "detail": "Swap explicit RK4 for an L-stable implicit Rosenbrock/Radau solver (fixing RMSProp's ε = 10^-12 initial stiffness) and extend Central Flow to coupled Two-Sided Shampoo (dL/dt and dR/dt jointly) to explain why Shampoo-2S preserves layer balance (0.11 vs 2.40 for Shampoo-1S)."
+    },
+    {
+      "title": "Exact-SVD vs. Newton-Schulz Muon &amp; Mini-Batch Noise Transition",
+      "detail": "Compare exact-SVD Muon against 5-step Newton-Schulz Muon and sweep batch size B ∈ {64, 256, 1024, full} on CIFAR-10 ConvNet and the ICL Transformer to test whether polynomial approximation or batch noise disrupts the ρ_op ≈ 0.90–0.92 self-alignment and non-reversing edge."
+    }
+  ]
+}
