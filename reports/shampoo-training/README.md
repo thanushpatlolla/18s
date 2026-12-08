@@ -64,10 +64,18 @@ Lower is better. If the middle moved 10 units and our prediction landed 2 units 
 
 On the two-layer network, Shampoo initially looked easier to predict than RMSProp (71% versus 80% error). Matching the edge flipped the result. RMSProp’s error fell to 31%, while Shampoo’s barely changed. We saw that reversal in the average across three starts; at the matched edge, all three favored RMSProp.
 
+## Can we predict how far the forecast will miss?
+
+We trained an error predictor on 756 MNIST checkpoints, then tested it on 36 checkpoints from three separate seeds. Using only the optimizer memory setting, its average miss was 34.0 percentage points. Including the network and training age reduced that to 11.9 points. This estimates the typical error for a setting. The harder question is which particular runs will deviate from it.
+
+![Held-out predictions of forecast error](independent-seeds.png)
+
+A mathematical constraint helps explain part of the error. If two continuations start from the same midpoint and memory, on opposite sides of the bounce, the central flow predicts the same path for both. At least one miss must be half their final separation or larger. On late small-network MNIST checkpoints, that minimum was typically 38.7% of average movement at β=.50 and 5.4% at β=.99. One start in each pair is deliberately reversed. The bound applies to the pair. [Derivation, graphs and all held-out predictions](https://github.com/thanushpatlolla/optimizer-geometry-eos/blob/5d5b481a/docs/shampoo-error-forecast.md)
+
 ## What we can conclude
 
 We also tried a more direct test. We gave two copies of the small network identical weights and identical settings for the next 32 steps. The only difference was how much recent history Shampoo remembered. Keeping a longer history cut the error from 35% to 16% on digits.
 
-The evidence supports using memory to decide how much to trust the frozen edge. One question is still open. Does steering the forecast toward that edge actually cause its large errors at short memory? We can test that by forecasting twice from identical weights and memory, switching off only the steering term.
+The toy result shows when a particular bounce becomes unstable. Predicting the size of the error on an ordinary MNIST run still requires a quantitative test against the architecture, memory and training-age baseline.
 
 [Download this short report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html) · [Full technical report, figures and data](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/technical-report.html) · [Earlier companion study](https://github.com/thanushpatlolla/18s/blob/8456e7f3abb4de5673edea8e46796cecc11f6c0e/reports/shampoo-training/README.md)
