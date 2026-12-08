@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beyond SGD &amp; Adam — Edge of Stability, Max-Cut Geometry &amp; Central Flows</title>
+  <!--
+    ============================================================================
+    PRESENTATION DECK — AGENT & COLLABORATOR EDITING GUIDE
+    ============================================================================
+    - Fixed 1280×720 16:9 canvas scaled smoothly to any viewport.
+    - Every slide is a <section class="slide" data-title="..."> with:
+        1. Short kicker + punchy 1-line headline + at most 1–2 lines of text
+        2. Large figures (relative paths to ../reports/...) or inline SVGs
+        3. Detailed talking points inside <aside class="notes">...</aside>
+    - WILLIAM'S EDITABLE SECTIONS are clearly marked at SLIDE 9 and SLIDE 10
+      with "WILLIAM'S EDITABLE SECTION" comments. Edit copy, swap figures from
+      ../reports/shampoo-training/ or ../reports/figures/, or duplicate a slide.
+    - Math formatting: Use clean HTML (<i>&beta;</i><sub>2</sub>,
+      <i>&rho;</i><sub>basin</sub>, <i>O</i>(4)<sup>10</sup>) — NO raw LaTeX.
+    - Controls: Arrow keys / Space (navigate), N (speaker notes), G (grid),
+      F (fullscreen), Click any figure to zoom, Cmd/Ctrl+P for 16:9 PDF export.
+    ============================================================================
+  -->
+  <style>
+    :root {
+      --bg-stage: #151922;
+      --paper: #FAF8F5;
+      --card: #F2EDE4;
+      --card-border: #E2DACB;
+      --ink: #141B29;
+      --ink-soft: #475569;
+      --ink-muted: #64748B;
+      --teal: #0F766E;
+      --teal-soft: #E6F4F1;
+      --terra: #C2410C;
+      --terra-soft: #FDECE4;
+      --indigo: #3730A3;
+      --indigo-soft: #EAEBFC;
+      --amber: #B45309;
+      --amber-soft: #FEF3C7;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-stage);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Main presentation stage */
+    #app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: padding-bottom 0.22s ease;
+    }
+
+    #app.notes-open {
+      padding-bottom: 215px;
+    }
+
+    #stage-wrap {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      transform-origin: center center;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    /* Individual 1280x720 Slide */
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      background: var(--paper);
+      padding: 36px 48px 34px 48px;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    /* Subtle top accent bar & footer */
+    .slide::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: linear-gradient(90deg, var(--teal) 0%, var(--indigo) 55%, var(--terra) 100%);
+      opacity: 0.85;
+    }
+
+    .slide-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .kicker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .kicker {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+
+    .kicker.terra { color: var(--terra); }
+    .kicker.indigo { color: var(--indigo); }
+    .kicker.amber { color: var(--amber); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--indigo-soft);
+      color: var(--indigo);
+      border: 1px solid rgba(55, 48, 163, 0.22);
+    }
+
+    .badge.william {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: rgba(180, 83, 9, 0.3);
+    }
+
+    h1 {
+      font-size: 31px;
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -0.024em;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      font-size: 16.5px;
+      line-height: 1.38;
+      color: var(--ink-soft);
+      max-width: 1120px;
+    }
+
+    .math {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 1.04em;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      font-weight: 600;
+    }
+
+    .hl-teal { color: var(--teal); font-weight: 700; }
+    .hl-terra { color: var(--terra); font-weight: 700; }
+    .hl-indigo { color: var(--indigo); font-weight: 700; }
+    .hl-amber { color: var(--amber); font-weight: 700; }
+
+    /* Visual containers */
+    .visual-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-2-weighted {
+      display: grid;
+      grid-template-columns: 1.14fr 0.86fr;
+      gap: 18px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .stack-2 {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .fig-card {
+      background: #FFFFFF;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px 12px 7px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 0;
+      flex: 1;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(20, 27, 41, 0.04);
+      position: relative;
+    }
+
+    .fig-card img {
+      flex: 1 1 0;
+      min-height: 0;
+      width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      cursor: zoom-in;
+      border-radius: 4px;
+    }
+
+    .fig-cap {
+      width: 100%;
+      font-size: 11.8px;
+      line-height: 1.32;
+      color: var(--ink-muted);
+      margin-top: 6px;
+      padding-top: 4px;
+      border-top: 1px solid #F1ECE2;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .fig-cap strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* Callout strip at bottom */
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .strip.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .pill-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-left: 4px solid var(--teal);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      line-height: 1.36;
+      color: var(--ink);
+    }
+
+    .pill-card.terra { border-left-color: var(--terra); background: #FBF4F0; }
+    .pill-card.indigo { border-left-color: var(--indigo); background: #F4F4FB; }
+    .pill-card.amber { border-left-color: var(--amber); background: #FCF8EC; }
+
+    .pill-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 3px;
+      color: var(--ink);
+    }
+
+    .pill-card.teal .pill-title { color: var(--teal); }
+    .pill-card.terra .pill-title { color: var(--terra); }
+    .pill-card.indigo .pill-title { color: var(--indigo); }
+    .pill-card.amber .pill-title { color: var(--amber); }
+
+    /* Footer slide number */
+    .slide-foot {
+      position: absolute;
+      bottom: 10px;
+      right: 22px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .slide-foot-left {
+      position: absolute;
+      bottom: 10px;
+      left: 48px;
+      font-size: 11px;
+      color: #94A3B8;
+      letter-spacing: 0.02em;
+    }
+
+    /* Hide speaker notes inside slide */
+    aside.notes { display: none; }
+
+    /* Title Slide Special Styling */
+    .slide.title-slide {
+      justify-content: center;
+      padding: 58px 72px;
+      background:
+        radial-gradient(circle at 86% 18%, rgba(15, 118, 110, 0.09), transparent 36%),
+        radial-gradient(circle at 92% 84%, rgba(194, 65, 12, 0.08), transparent 34%),
+        radial-gradient(circle at 12% 88%, rgba(55, 48, 163, 0.07), transparent 35%),
+        var(--paper);
+    }
+
+    .title-hero {
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .title-hero h1 {
+      font-size: 50px;
+      line-height: 1.07;
+      letter-spacing: -0.03em;
+    }
+
+    .title-hero .subtitle {
+      font-size: 21px;
+      line-height: 1.42;
+      color: var(--ink-soft);
+      max-width: 820px;
+    }
+
+    .roadmap-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 22px;
+    }
+
+    .roadmap-card {
+      background: rgba(255, 255, 255, 0.76);
+      border: 1px solid var(--card-border);
+      border-top: 3.5px solid var(--teal);
+      border-radius: 10px;
+      padding: 15px 18px;
+    }
+
+    .roadmap-card.act2 { border-top-color: var(--terra); }
+    .roadmap-card.act3 { border-top-color: var(--indigo); }
+
+    .roadmap-num {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+
+    .roadmap-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .roadmap-desc {
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: var(--ink-soft);
+    }
+
+    /* Synthesis Table (Slide 12) */
+    table.synth {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: #FFFFFF;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13.8px;
+    }
+
+    table.synth th {
+      background: var(--card);
+      color: var(--ink);
+      font-size: 11.8px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    table.synth td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #EFEAE0;
+      vertical-align: middle;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    table.synth tr:last-child td { border-bottom: none; }
+
+    .opt-tag {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+
+    .opt-gd { background: #E2E8F0; color: #334155; }
+    .opt-sign { background: var(--terra-soft); color: var(--terra); }
+    .opt-shampoo { background: var(--indigo-soft); color: var(--indigo); }
+    .opt-muon { background: var(--teal-soft); color: var(--teal); }
+
+    /* William Editable Notice Box */
+    .william-box {
+      background: #FFFBEB;
+      border: 1.5px dashed #D97706;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: #78350F;
+      flex-shrink: 0;
+    }
+
+    .william-box strong { color: #92400E; }
+
+    /* HUD Controls Bar */
+    #hud {
+      position: fixed;
+      bottom: 14px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(20, 27, 41, 0.86);
+      backdrop-filter: blur(8px);
+      color: #E2E8F0;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 40;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: bottom 0.22s ease, opacity 0.2s ease;
+    }
+
+    body.notes-visible #hud {
+      bottom: 218px;
+    }
+
+    #hud button {
+      background: transparent;
+      border: none;
+      color: #E2E8F0;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-sans);
+    }
+
+    #hud button:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    #hud button.active-btn {
+      background: var(--teal);
+      color: #FFFFFF;
+    }
+
+    #slide-counter {
+      padding: 0 6px;
+      color: #CBD5E1;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    /* Speaker Notes Drawer */
+    #notes-drawer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 205px;
+      background: #101520;
+      border-top: 2px solid var(--teal);
+      color: #E2E8F0;
+      padding: 14px 28px 18px 28px;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.22s ease;
+      z-index: 35;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    #notes-drawer.open {
+      transform: translateY(0);
+    }
+
+    #notes-drawer .notes-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #5EEAD4;
+    }
+
+    #notes-content ul {
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    #notes-content strong { color: #FFFFFF; }
+
+    /* Overview Grid Modal */
+    #grid-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 30, 0.94);
+      z-index: 60;
+      display: none;
+      padding: 36px;
+      overflow-y: auto;
+    }
+
+    #grid-overlay.open { display: block; }
+
+    .grid-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #F8FAFC;
+      margin-bottom: 20px;
+    }
+
+    .grid-header h2 { font-size: 18px; font-weight: 700; }
+
+    .grid-thumbs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+    }
+
+    .thumb-item {
+      background: #1E2534;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .thumb-item:hover { border-color: #5EEAD4; transform: translateY(-2px); }
+    .thumb-item.current { border-color: var(--teal); }
+
+    .thumb-preview {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    .thumb-preview .slide {
+      display: flex !important;
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    .thumb-label {
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: #E2E8F0;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Image Zoom Lightbox */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 14, 22, 0.92);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      cursor: zoom-out;
+    }
+
+    #lightbox.open { display: flex; }
+
+    #lightbox img {
+      max-width: 96vw;
+      max-height: 92vh;
+      background: #FFFFFF;
+      border-radius: 8px;
+      padding: 10px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Print / PDF Export (16:9 landscape, one slide per page) */
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        background: #FFFFFF;
+        overflow: visible;
+        width: auto;
+        height: auto;
+      }
+      #hud, #notes-drawer, #grid-overlay, #lightbox { display: none !important; }
+      #app {
+        display: block;
+        width: auto;
+        height: auto;
+        padding: 0 !important;
+      }
+      #stage-wrap {
+        width: auto !important;
+        height: auto !important;
+        transform: none !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+      }
+      .slide {
+        position: relative !important;
+        display: flex !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .slide:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="stage-wrap">
+
+      <!-- ================================================================
+           SLIDE 1 — TITLE
+           ================================================================ -->
+      <section class="slide title-slide active" data-title="Title">
+        <div class="title-hero">
+          <div class="kicker">Edge of Stability &amp; Preconditioner Geometry</div>
+          <h1>Beyond SGD &amp; Adam:<br/>Max-Cut, Many Edges &amp; Central Flows</h1>
+          <p class="subtitle">
+            How matrix-preconditioned optimizers (Muon, Shampoo, SOAP) find, reach, and ride
+            the Edge of Stability — and where smooth Central Flow hands off to discrete Max-Cut.
+          </p>
+
+          <div class="roadmap-row">
+            <div class="roadmap-card act1">
+              <div class="roadmap-num">Part I &middot; Slides 2&ndash;3</div>
+              <div class="roadmap-title">Norm Balls &amp; Parallel Modes</div>
+              <div class="roadmap-desc">From &#x2113;<sub>2</sub> spheres to spectral balls — why Muon &amp; Shampoo equalize every singular value at once.</div>
+            </div>
+            <div class="roadmap-card act2">
+              <div class="roadmap-num">Part II &middot; Slides 4&ndash;8</div>
+              <div class="roadmap-title">The Max-Cut Paradox &amp; Real Nets</div>
+              <div class="roadmap-desc">Spin-glass trapping, non-Abelian <i>O</i>(4)<sup>10</sup> escape, PSD Gauss-Newton rescue, and flatness bias.</div>
+            </div>
+            <div class="roadmap-card act3">
+              <div class="roadmap-num">Part III &middot; Slides 9&ndash;12</div>
+              <div class="roadmap-title">Central Flow &amp; Intermediate Chaos</div>
+              <div class="roadmap-desc">Shampoo Central Flow, the <i>&beta;</i><sub>2</sub> &rarr; 0 bridge, coupled-memory breakdown, and universal scaling.</div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot-left">Press <strong>N</strong> for speaker notes &middot; <strong>G</strong> for slide grid &middot; Click any figure to zoom</div>
+        <div class="slide-foot">1 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Opening hook:</strong> Classical Edge of Stability (EoS) is built around Euclidean GD oscillating along a single top eigenvector. Modern training uses SignGD/Adam/RMSProp and matrix optimizers like Muon, Shampoo, and SOAP — whose geometry changes <em>everything</em> about EoS.</li>
+            <li><strong>Two complementary lenses:</strong> Today we connect two perspectives that are usually studied separately: (1) <em>Discrete EoS geometry</em> — finding the generalized sharpness looks like an NP-hard Max-Cut problem; and (2) <em>Smooth Central Flows</em> — averaging out fast oscillations into an effective ODE when preconditioner memory <i>&beta;</i><sub>2</sub> is slow.</li>
+            <li><strong>Big punchline preview:</strong> We show why real neural nets resolve the Max-Cut paradox, how Muon escapes discrete traps via continuous orthogonal rotations, what riding EoS actually does to global flatness, and what happens in the uncharted intermediate-<i>&beta;</i><sub>2</sub> regime between Central Flow and Max-Cut.</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 2 — OPTIMIZERS AS NORM-BALL STEEPEST DESCENT
+           ================================================================ -->
+      <section class="slide" data-title="Optimizers &amp; Norm Balls">
+        <div class="slide-header">
+          <div class="kicker">Part I &middot; Setup</div>
+          <h1>Every Optimizer Is Steepest Descent in a Different Norm Ball</h1>
+          <p class="subtitle">
+            Change the dual norm, and you change the geometry of the update &mdash; and taking second-moment memory
+            <span class="math">&beta;</span><sub>2</sub> &rarr; 0 collapses adaptive preconditioners directly onto their memoryless steepest-descent limits.
+          </p>
+        </div>
+
+        <div class="visual-area" style="justify-content:center;">
+          <!-- Custom Crisp SVG: 3 Norm Balls + Beta2 -> 0 Bridge -->
+          <svg viewBox="0 0 1184 440" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+              </marker>
+              <marker id="arr-terra" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#C2410C"/>
+              </marker>
+              <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#3730A3"/>
+              </marker>
+              <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+              </marker>
+            </defs>
+
+            <!-- PANEL 1: Euclidean L2 Sphere (GD) -->
+            <rect x="8" y="10" width="366" height="418" rx="14" fill="#FFFFFF" stroke="#E2DACB" stroke-width="1.5"/>
+            <rect x="8" y="10" width="366" height="44" rx="14" fill="#F1F5F9"/>
+            <rect x="8" y="38" width="366" height="16" fill="#F1F5F9"/>
+            <text x="191" y="38" text-anchor="middle" font-size="16" font-weight="800" fill="#334155">1. Euclidean &#x2113;&#x2082; Sphere &mdash; GD</text>
+
+            <!-- Axes -->
+            <line x1="100" y1="168" x2="282" y2="168" stroke="#CBD5E1" stroke-width="1.5"/>
+            <line x1="191" y1="82" x2="191" y2="254" stroke="#CBD5E1" stroke-width="1.5"/>
+            <!-- Circle -->
+            <circle cx="191" cy="168" r="68" fill="#F8FAFC" stroke="#475569" stroke-width="3"/>
+            <!-- Gradient & Update -->
+            <line x1="191" y1="168" x2="246" y2="128" stroke="#94A3B8" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#arr-slate)"/>
+            <text x="256" y="122" font-size="13" font-weight="700" fill="#64748B">&minus;g</text>
+            <line x1="191" y1="168" x2="244" y2="129" stroke="#334155" stroke-width="3.5" marker-end="url(#arr-slate)"/>
+            <circle cx="246" cy="128" r="5" fill="#334155"/>
+
+            <rect x="28" y="274" width="326" height="134" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="44" y="300" font-size="13.5" font-weight="700" fill="#1E293B">Norm: &#x2016;&Delta;W&#x2016;&#x2082; &le; 1  (isotropic)</text>
+            <text x="44" y="324" font-size="13.5" fill="#475569">Step: &Delta;W = &minus;&eta; g</text>
+            <text x="44" y="348" font-size="13.5" fill="#475569">Sharpness: &#x03BB;max(H)  (easy power iter.)</text>
+            <text x="44" y="376" font-size="13" font-weight="700" fill="#334155">One smooth top eigenvector dominates.</text>
+
+            <!-- PANEL 2: L_inf Hypercube (SignGD / RMSProp / Adam) -->
+            <rect x="409" y="10" width="366" height="418" rx="14" fill="#FFFFFF" stroke="#E2DACB" stroke-width="1.5"/>
+            <rect x="409" y="10" width="366" height="44" rx="14" fill="#FDECE4"/>
+            <rect x="409" y="38" width="366" height="16" fill="#FDECE4"/>
+            <text x="592" y="38" text-anchor="middle" font-size="16" font-weight="800" fill="#C2410C">2. &#x2113;&#x221E; Hypercube &mdash; SignGD / RMSProp</text>
+
+            <!-- Axes -->
+            <line x1="500" y1="168" x2="684" y2="168" stroke="#CBD5E1" stroke-width="1.5"/>
+            <line x1="592" y1="82" x2="592" y2="254" stroke="#CBD5E1" stroke-width="1.5"/>
+            <!-- Square -->
+            <rect x="530" y="106" width="124" height="124" fill="#FFF7F3" stroke="#C2410C" stroke-width="3"/>
+            <!-- Corner dots -->
+            <circle cx="530" cy="106" r="5" fill="#C2410C"/>
+            <circle cx="654" cy="106" r="7" fill="#C2410C"/>
+            <circle cx="530" cy="230" r="5" fill="#C2410C"/>
+            <circle cx="654" cy="230" r="5" fill="#C2410C"/>
+            <!-- Gradient & Corner-snapped update -->
+            <line x1="592" y1="168" x2="646" y2="144" stroke="#94A3B8" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#arr-slate)"/>
+            <text x="660" y="148" font-size="13" font-weight="700" fill="#64748B">&minus;g</text>
+            <line x1="592" y1="168" x2="649" y2="111" stroke="#C2410C" stroke-width="3.5" marker-end="url(#arr-terra)"/>
+            <text x="662" y="108" font-size="12.5" font-weight="800" fill="#C2410C">(&plus;1, &plus;1)</text>
+
+            <rect x="429" y="274" width="326" height="134" rx="10" fill="#FBF4F0" stroke="#F4D4C3"/>
+            <text x="445" y="300" font-size="13.5" font-weight="700" fill="#9A3412">Norm: &#x2016;&Delta;W&#x2016;&#x221E; &le; 1  (2&#x1D48; discrete corners)</text>
+            <text x="445" y="324" font-size="13.5" fill="#7C2D12">SignGD: &Delta;W = &minus;&eta; sign(g)</text>
+            <text x="445" y="348" font-size="13.5" fill="#7C2D12">Sharpness: S&#x221E;(H) = max v&#x1D40;Hv, v &isin; {&plusmn;1}&#x1D48;</text>
+            <!-- Beta2 -> 0 pill -->
+            <rect x="445" y="362" width="294" height="32" rx="6" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.3"/>
+            <text x="592" y="383" text-anchor="middle" font-size="13" font-weight="800" fill="#C2410C">RMSProp (&beta;&#x2082; &rarr; 0)  ===  SignGD</text>
+
+            <!-- PANEL 3: Spectral Norm Ball (Muon / Shampoo / SOAP) -->
+            <rect x="810" y="10" width="366" height="418" rx="14" fill="#FFFFFF" stroke="#E2DACB" stroke-width="1.5"/>
+            <rect x="810" y="10" width="366" height="44" rx="14" fill="#E6F4F1"/>
+            <rect x="810" y="38" width="366" height="16" fill="#E6F4F1"/>
+            <text x="993" y="38" text-anchor="middle" font-size="16" font-weight="800" fill="#0F766E">3. Spectral Ball O(m) &mdash; Muon / Shampoo</text>
+
+            <!-- Smooth orthogonal manifold visual: rotated ellipsoid / torus ring + singular values -->
+            <ellipse cx="993" cy="168" rx="92" ry="44" transform="rotate(-18 993 168)" fill="#F0FDFA" stroke="#0F766E" stroke-width="3"/>
+            <ellipse cx="993" cy="168" rx="92" ry="44" transform="rotate(24 993 168)" fill="none" stroke="#14B8A6" stroke-width="2" stroke-dasharray="6,4"/>
+            <!-- Orthogonal singular vectors U V^T -->
+            <line x1="993" y1="168" x2="1064" y2="144" stroke="#0F766E" stroke-width="3.5" marker-end="url(#arr-teal)"/>
+            <line x1="993" y1="168" x2="969" y2="104" stroke="#0F766E" stroke-width="3.5" marker-end="url(#arr-teal)"/>
+            <rect x="1084" y="122" width="54" height="22" rx="5" fill="#FFFFFF" fill-opacity="0.92"/>
+            <text x="1111" y="138" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0F766E">&sigma;&#x2081; = 1</text>
+            <rect x="978" y="78" width="54" height="22" rx="5" fill="#FFFFFF" fill-opacity="0.92"/>
+            <text x="1005" y="94" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0F766E">&sigma;&#x2082; = 1</text>
+            <!-- Continuous rotation arrow -->
+            <path d="M 920 218 A 82 40 0 0 0 1054 220" fill="none" stroke="#3730A3" stroke-width="2.3" marker-end="url(#arr-indigo)"/>
+            <text x="988" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="#3730A3">continuous O(m) rotations</text>
+
+            <rect x="830" y="274" width="326" height="134" rx="10" fill="#F0FDFA" stroke="#B7E4DD"/>
+            <text x="846" y="300" font-size="13.5" font-weight="700" fill="#115E59">Norm: &#x2016;&Delta;W&#x2016;op &le; 1  (polar factor UV&#x1D40;)</text>
+            <text x="846" y="324" font-size="13.5" fill="#134E4A">Muon: equalizes all singular values &sigma;&#x1D62; &rarr; 1</text>
+            <text x="846" y="348" font-size="13.5" fill="#134E4A">Sharpness: Sop(H) = max &#x27E8;U, H[U]&#x27E9;, &#x2016;U&#x2016;op &le; 1</text>
+            <!-- Beta2 -> 0 pill -->
+            <rect x="846" y="362" width="294" height="32" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.3"/>
+            <text x="993" y="383" text-anchor="middle" font-size="13" font-weight="800" fill="#0F766E">Shampoo-1S (&beta;&#x2082; &rarr; 0)  ===  Muon</text>
+          </svg>
+        </div>
+
+        <div class="strip">
+          <div class="pill-card indigo">
+            <div class="pill-title">SOAP &amp; Shampoo-2S</div>
+            Kronecker-rotated Adam (SOAP) and two-sided Shampoo generalize this family: slow <span class="math">&beta;</span><sub>2</sub> averages curvature in eigenbases; <span class="math">&beta;</span><sub>2</sub> &rarr; 0 strips away memory.
+          </div>
+          <div class="pill-card teal">
+            <div class="pill-title">Exact Numerical Guardrail</div>
+            All experiments use <span class="mono">float64</span> Lanczos/Hessians and exact <span class="mono">torch.linalg.svd</span> for Muon (zero Newton&ndash;Schulz artifacts).
+          </div>
+        </div>
+        <div class="slide-foot">2 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Key geometric contrast:</strong> Every optimizer solves <code>min &langle;g, &Delta;W&rangle;</code> over a unit ball. GD uses the &#x2113;<sub>2</sub> sphere; SignGD/RMSProp/Adam use the &#x2113;<sub>&infin;</sub> hypercube (2<sup>d</sup> sharp discrete corners); Muon/Shampoo use the spectral-norm ball whose extreme points are orthogonal/semi-orthogonal matrices <code>UV<sup>T</sup></code> (polar factor).</li>
+            <li><strong>The exact &beta;<sub>2</sub> &rarr; 0 bridge:</strong> We unit-tested to machine precision that <code>RMSProp(&beta;<sub>2</sub>=0) === SignGD</code> and one-sided <code>Shampoo-1S(&beta;<sub>2</sub>=0) === Muon</code> (since <code>(GG<sup>T</sup>)<sup>&minus;1/2</sup>G = UV<sup>T</sup></code>).</li>
+            <li><strong>Why the extreme-point geometry matters later:</strong> Remember this picture for Slide 6! The hypercube has <em>isolated discrete corners</em>, whereas the spectral ball's extreme points form a <em>continuous curved manifold O(m)</em>. That single topological difference explains why SignGD gets trapped in frustrated spin glasses while Muon escapes.</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 3 — QUALITATIVE BEHAVIOR (FIGURE 7 + MODE HEATMAPS)
+           ================================================================ -->
+      <section class="slide" data-title="Figure 7: Sequential vs. Parallel Modes">
+        <div class="slide-header">
+          <div class="kicker">Part I &middot; Qualitative Dynamics (Figure 7)</div>
+          <h1>GD Learns One Mode at a Time; Matrix Optimizers Equalize All Modes</h1>
+          <p class="subtitle">
+            On 16&times;16 deep linear matrix factorization and a 3D river valley, spectral preconditioning collapses singular-value hierarchy into parallel learning &amp; multi-mode oscillation.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="stack-2">
+            <div class="fig-card" style="flex:1.05;">
+              <img src="../reports/figures/branch2/fig2_singular_value_learning.png" alt="Singular value learning trajectories (Figure 7)" />
+              <div class="fig-cap">
+                <span><strong>Figure 7 (16&times;16 Deep Linear MF):</strong> GD learns &sigma;<sub>1</sub> &rarr; &sigma;<sub>6</sub> sequentially top-down; Muon, Shampoo, SOAP &amp; Hyperball lift all singular values together (&sigma;<sub>6</sub> finishes <em>before</em> &sigma;<sub>1</sub>).</span>
+                <span class="mono">branch2/fig2</span>
+              </div>
+            </div>
+            <div class="fig-card" style="flex:0.95;">
+              <img src="../reports/figures/branch2/fig4_mode_oscillation_heatmaps.png" alt="Mode-by-time oscillation energy heatmaps" />
+              <div class="fig-cap">
+                <span><strong>Oscillation Energy |&langle;&Delta;w<sub>t</sub>, v<sub>k</sub>&rangle;|<sup>2</sup>:</strong> GD bounces exclusively in eigenmode 1 (~10<sup>&minus;79</sup> in sleeping modes); Muon, Shampoo &amp; SOAP wake up multiple directions simultaneously.</span>
+                <span class="mono">branch2/fig4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">3 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Walk through top plot (Figure 7):</strong> In 16&times;16 deep linear matrix factorization, Euclidean GD is forced to learn singular values strictly top-down: &sigma;<sub>1</sub> finishes in 3 steps, while &sigma;<sub>6</sub> lags until step 15. Every spectral optimizer — Muon, Shampoo-1S, Shampoo-2S, SOAP, and Hyperball — equalizes the singular spectrum so &sigma;<sub>1</sub>&hellip;&sigma;<sub>8</sub> rise in lockstep (in fact, small &sigma;<sub>6</sub> finishes <em>earlier</em> than &sigma;<sub>1</sub>).</li>
+            <li><strong>Walk through bottom plot (Oscillation Heatmaps):</strong> On a 3D multi-scale valley, GD's EoS oscillation is 100% locked into eigenmode 1 (energy in modes 2–3 is literally 10<sup>&minus;79</sup>). Matrix preconditioners flatten the curvature spectrum so oscillation energy spreads across multiple active modes at once.</li>
+            <li><strong>Watch out for Shampoo-1S:</strong> Notice Shampoo-1S also induces layer imbalance if one-sided — on real MNIST nets we check whether that pathology survives (it's much milder than in 2-layer toy linear nets, while Shampoo-2S and SOAP keep layers balanced).</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 4 — THE MAX-CUT PARADOX & WHY EOS PUSHES DOWN SHARPNESS
+           ================================================================ -->
+      <section class="slide" data-title="Max-Cut Paradox &amp; Sharpness Drift">
+        <div class="slide-header">
+          <div class="kicker terra">Part II &middot; The Theoretical Paradox</div>
+          <h1>Finding Generalized EoS Is NP-Hard Max-Cut &mdash; and Drives Sharpness Down</h1>
+          <p class="subtitle">
+            For any norm ball, stability depends on worst-case directional curvature <span class="math">S</span><sub>worst</sub>(<span class="math">H</span>).
+            Finding it is NP-hard in general &mdash; yet whichever direction an optimizer oscillates along is the exact direction it flattens.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <!-- Custom 2-Panel SVG: Left = Frustrated Max-Cut Triangle; Right = 2-Step Curvature Drift ("One Edge vs Many Edges") -->
+          <svg viewBox="0 0 1184 446" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="m-terra" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#C2410C"/>
+              </marker>
+              <marker id="m-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+              </marker>
+              <marker id="m-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#3730A3"/>
+              </marker>
+            </defs>
+
+            <!-- LEFT CARD: The Max-Cut Paradox -->
+            <rect x="4" y="6" width="576" height="434" rx="14" fill="#FFFFFF" stroke="#E2DACB" stroke-width="1.5"/>
+            <rect x="4" y="6" width="576" height="44" rx="14" fill="#FDECE4"/>
+            <rect x="4" y="34" width="576" height="16" fill="#FDECE4"/>
+            <text x="24" y="34" font-size="15.5" font-weight="800" fill="#C2410C">A. Why Generalized Sharpness = NP-Hard Max-Cut</text>
+
+            <!-- Equation Box -->
+            <rect x="24" y="66" width="536" height="58" rx="9" fill="#FAF8F5" stroke="#E2DACB"/>
+            <text x="292" y="92" text-anchor="middle" font-size="16" font-weight="700" fill="#141B29">
+              S&#x221E;(H)  =  max  v&#x1D40; H v     (SignGD)    |    Sop(H)  =  max  &#x27E8;U, H[U]&#x27E9;     (Muon)
+            </text>
+            <text x="292" y="114" text-anchor="middle" font-size="12.5" fill="#64748B">
+              v &isin; {&minus;1, &plus;1}&#x1D48;  (Exact Max-Cut / Ising Spin Glass!)       &#x2016;U&#x2016;op &le; 1  (Spectral Max-Cut)
+            </text>
+
+            <!-- Frustrated Spin Triangle Diagram -->
+            <g transform="translate(36, 138)">
+              <!-- Edges (antiferromagnetic / frustrated) -->
+              <line x1="125" y1="36" x2="42" y2="164" stroke="#C2410C" stroke-width="3"/>
+              <line x1="125" y1="36" x2="208" y2="164" stroke="#C2410C" stroke-width="3"/>
+              <line x1="42" y1="164" x2="208" y2="164" stroke="#C2410C" stroke-width="3" stroke-dasharray="7,5"/>
+              <!-- Edge labels -->
+              <rect x="52" y="84" width="44" height="22" rx="5" fill="#FFF7F3" stroke="#F4D4C3"/>
+              <text x="74" y="100" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">H&#x1D62;&#x2C7C; &lt; 0</text>
+              <rect x="154" y="84" width="44" height="22" rx="5" fill="#FFF7F3" stroke="#F4D4C3"/>
+              <text x="176" y="100" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">H&#x1D62;&#x2C7C; &lt; 0</text>
+              <rect x="92" y="172" width="66" height="22" rx="5" fill="#FEF2F2" stroke="#DC2626"/>
+              <text x="125" y="188" text-anchor="middle" font-size="11.5" font-weight="800" fill="#B91C1C">FRUSTRATED</text>
+
+              <!-- Spin Nodes -->
+              <circle cx="125" cy="36" r="22" fill="#0F766E" stroke="#FFFFFF" stroke-width="3"/>
+              <text x="125" y="42" text-anchor="middle" font-size="16" font-weight="800" fill="#FFFFFF">&plus;1</text>
+              <circle cx="42" cy="164" r="22" fill="#C2410C" stroke="#FFFFFF" stroke-width="3"/>
+              <text x="42" y="170" text-anchor="middle" font-size="16" font-weight="800" fill="#FFFFFF">&minus;1</text>
+              <circle cx="208" cy="164" r="22" fill="#C2410C" stroke="#FFFFFF" stroke-width="3"/>
+              <text x="208" y="170" text-anchor="middle" font-size="16" font-weight="800" fill="#FFFFFF">&minus;1</text>
+            </g>
+
+            <!-- Right text inside Left Card -->
+            <g transform="translate(292, 152)">
+              <text x="0" y="16" font-size="14.5" font-weight="800" fill="#141B29">The Paradox:</text>
+              <text x="0" y="42" font-size="13.5" fill="#475569">To hit the exact EoS bound</text>
+              <text x="0" y="62" font-size="14" font-weight="700" fill="#C2410C">&eta; &middot; S&#x221E;(H) = 2,</text>
+              <text x="0" y="84" font-size="13.5" fill="#475569">a simple first-order loop</text>
+              <text x="0" y="104" font-size="13.5" fill="#475569">would have to solve an</text>
+              <text x="0" y="124" font-size="14" font-weight="800" fill="#141B29">NP-hard spin glass!</text>
+
+              <rect x="0" y="142" width="262" height="58" rx="8" fill="#F2EDE4"/>
+              <text x="12" y="164" font-size="12.5" font-weight="800" fill="#141B29">Our 3-Metric Decomposition:</text>
+              <text x="12" y="186" font-size="13" font-weight="700" fill="#3730A3">&rho;align = &rho;loc &times; &rho;basin</text>
+            </g>
+
+            <!-- Bottom caption inside Left Card -->
+            <rect x="24" y="368" width="536" height="54" rx="8" fill="#FBF4F0" stroke="#F4D4C3"/>
+            <text x="38" y="391" font-size="13" font-weight="700" fill="#9A3412">&rho;loc &approx; 1 (local lock) vs. &rho;basin = Sloc / Sworst &lt; 1 (trapped in suboptimal basin!)</text>
+            <text x="38" y="411" font-size="12.5" fill="#7C2D12">Local flips get stuck &rArr; optimizer has MANY EDGES instead of one global edge.</text>
+
+            <!-- RIGHT CARD: Why Finding EoS Pushes Down Sharpness -->
+            <rect x="604" y="6" width="576" height="434" rx="14" fill="#FFFFFF" stroke="#E2DACB" stroke-width="1.5"/>
+            <rect x="604" y="6" width="576" height="44" rx="14" fill="#E6F4F1"/>
+            <rect x="604" y="34" width="576" height="16" fill="#E6F4F1"/>
+            <text x="624" y="34" font-size="15.5" font-weight="800" fill="#0F766E">B. Why Oscillating at EoS Pushes Down Sharpness</text>
+
+            <!-- River Valley Curvature Drift Illustration -->
+            <g transform="translate(632, 62)">
+              <!-- Top Labels cleanly above canyon -->
+              <text x="18" y="14" font-size="11.5" font-weight="800" fill="#C2410C">HIGH CURVATURE (STEEP)</text>
+              <text x="348" y="14" font-size="11.5" font-weight="800" fill="#0F766E">LOW CURVATURE (FLAT)</text>
+
+              <!-- Narrow steep canyon on left widening (flatter) on right -->
+              <path d="M 18 46 Q 210 56, 502 28" fill="none" stroke="#94A3B8" stroke-width="2"/>
+              <path d="M 18 168 Q 210 158, 502 186" fill="none" stroke="#94A3B8" stroke-width="2"/>
+              <path d="M 18 68 Q 210 76, 502 56" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="4,4"/>
+              <path d="M 18 146 Q 210 138, 502 158" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="4,4"/>
+
+              <!-- Bouncing zigzag trajectory -->
+              <polyline points="72,64 126,148 182,70 246,142 316,78 394,136" fill="none" stroke="#C2410C" stroke-width="3"/>
+              <!-- Centerline drift arrow -->
+              <line x1="72" y1="107" x2="444" y2="107" stroke="#0F766E" stroke-width="3.8" marker-end="url(#m-teal)"/>
+              <!-- Vertical oscillation bracket cleanly to the left -->
+              <line x1="54" y1="64" x2="54" y2="148" stroke="#3730A3" stroke-width="2" stroke-dasharray="3,3"/>
+              <text x="14" y="111" font-size="12" font-weight="800" fill="#3730A3">&plusmn;&delta;&ucirc;</text>
+
+              <!-- Clean pill below canyon -->
+              <rect x="128" y="186" width="268" height="24" rx="12" fill="#E6F4F1" stroke="#B7E4DD"/>
+              <text x="262" y="202" text-anchor="middle" font-size="12" font-weight="800" fill="#0F766E">2-step curvature-flattening drift &rarr;</text>
+            </g>
+
+            <!-- 2-Step Taylor Drift Equation Box -->
+            <rect x="624" y="286" width="536" height="68" rx="9" fill="#F0FDFA" stroke="#B7E4DD"/>
+            <text x="892" y="313" text-anchor="middle" font-size="16" font-weight="800" fill="#115E59">
+              Average Drift  &prop;  &minus;&nabla;L(w)  &minus;  (&frac12; &delta;&sup2;) &nabla;w ( &ucirc;&#x1D40; H(w) &ucirc; )
+            </text>
+            <text x="892" y="338" text-anchor="middle" font-size="13" fill="#134E4A">
+              Bouncing along &ucirc; pushes w downhill on &ucirc;&#x1D40;H(w)&ucirc; &mdash; an implicit flatness regularizer!
+            </text>
+
+            <!-- Bottom Subtlety Box -->
+            <rect x="624" y="368" width="536" height="54" rx="8" fill="#F4F4FB" stroke="#D2D4F4"/>
+            <text x="640" y="391" font-size="13" font-weight="700" fill="#3730A3">The Subtlety:  &ucirc;&#x1D40;H&ucirc; = (2/&eta;) &middot; &#x2016;g&#x2016;*   (unscaled SignGD / Muon)</text>
+            <text x="640" y="411" font-size="12.2" fill="#4338CA">Global flatness only drops if EoS finds Sworst without simply inflating &#x2016;g&#x2016;*.</text>
+          </svg>
+        </div>
+        <div class="slide-foot">4 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Left panel (Max-Cut Paradox):</strong> For SignGD, the generalized sharpness is literally <code>S<sub>&infin;</sub>(H) = max<sub>v&isin;{&plusmn;1}<sup>d</sup></sub> v<sup>T</sup>Hv</code> — the exact NP-hard Max-Cut / Ising spin-glass ground state! For Muon, <code>S<sub>op</sub>(H) = max<sub>&Vert;U&Vert;<sub>op</sub>&le;1</sub> &langle;U, H[U]&rangle;</code> is its matrix/spectral analog.</li>
+            <li><strong>Three alignment metrics:</strong> We separate <em>local lock</em> <code>&rho;<sub>loc</sub></code> (did the optimizer converge to a local fixed point of its own power iteration?) from <em>basin frustration</em> <code>&rho;<sub>basin</sub> = S<sub>loc</sub> / S<sub>worst</sub></code> (is that local fixed point actually the global worst-case sharpness, or a trapped suboptimal basin?).</li>
+            <li><strong>Right panel (Why EoS pushes down sharpness):</strong> When weights bounce <code>w<sub>t</sub> = w&#x0304; &plusmn; &delta;&ucirc;</code>, Taylor-expanding the gradient at <code>w&#x0304; &plusmn; &delta;&ucirc;</code> gives an extra average drift <code>&minus;&frac12;&delta;<sup>2</sup> &nabla;<sub>w</sub>(&ucirc;<sup>T</sup> H(w) &ucirc;)</code>. Oscillating along <code>&ucirc;</code> literally performs gradient descent on the directional curvature <code>&ucirc;<sup>T</sup> H(w) &ucirc;</code>!</li>
+            <li><strong>Connection to "Many Edges":</strong> If an optimizer only finds a suboptimal local basin (<code>&rho;<sub>basin</sub> &lt; 1</code>), it only flattens <em>that local direction</em> while global worst-case curvature stays hidden — yielding "Many Edges of Stability" rather than one global flat basin. And for unscaled norm-ball steps (<code>&Delta;w = &minus;&eta;&ucirc;</code>), equilibrium is <code>&ucirc;<sup>T</sup>H&ucirc; = (2/&eta;)&Vert;g&Vert;<sub>*</sub></code>, so global flatness also depends on how <code>&Vert;g&Vert;<sub>*</sub></code> behaves!</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 5 — STATIC & CHANGING SPIN GLASSES
+           ================================================================ -->
+      <section class="slide" data-title="Static &amp; Changing Spin Glasses">
+        <div class="slide-header">
+          <div class="kicker terra">Part II &middot; Spin-Glass Experiments</div>
+          <h1>On Frustrated Spin Glasses, SignGD Traps &mdash; Even When <span class="math">H</span>(<span class="math">w</span>) Moves</h1>
+          <p class="subtitle">
+            Both on static SK quadratics and changing nonlinear 3-spin glasses (top-eigenvector rotation 0.70&ndash;0.75),
+            SignGD locks into suboptimal local Max-Cut basins (<span class="math">&rho;</span><sub>basin</sub> = 0.87) while RMSProp exhibits a 2&times; fractal band of Many Edges.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="grid-2-weighted">
+            <div class="fig-card">
+              <img src="../reports/figures/branch1/fig1_stability_phase_diagram.png" alt="Static SK Spin Glass stability phase diagram" />
+              <div class="fig-cap">
+                <span><strong>Static SK Spin Glass (25 seeds):</strong> SignGD misses global Max-Cut (59% alignment), surviving <strong>1.17&times;</strong> past 2/S<sub>&infin;</sub>; RMSProp shows a 2&times; fractal stability band.</span>
+                <span class="mono">branch1/fig1</span>
+              </div>
+            </div>
+            <div class="fig-card">
+              <img src="../reports/figures/ext1/fig3_pspin_glass_dynamics.png" alt="Changing nonlinear 3-spin glass dynamics" />
+              <div class="fig-cap">
+                <span><strong>Changing 3-Spin Glass (d=32, 10 seeds):</strong> Even as H(w<sub>t</sub>) rotates 0.70&ndash;0.75, SignGD traps (<span class="math">&rho;</span><sub>loc</sub>=1.00, <span class="math">&rho;</span><sub>basin</sub>=<strong>0.87</strong>); Muon escapes (<strong>0.99</strong>).</span>
+                <span class="mono">ext1/fig3</span>
+              </div>
+            </div>
+          </div>
+          <div class="strip">
+            <div class="pill-card terra">
+              <div class="pill-title">Static Landscape Result</div>
+              SignGD cannot solve NP-hard Max-Cut on SK spin glasses: its effective sharpness stays strictly below <span class="math">S</span><sub>&infin;</sub>(<span class="math">H</span>), letting it run stable past the classical threshold.
+            </div>
+            <div class="pill-card teal">
+              <div class="pill-title">Changing Landscape Surprise</div>
+              Adding a nonlinear 3-body cubic term rotates <span class="math">H</span>(<span class="math">w</span><sub>t</sub>) heavily &mdash; SignGD <em>still</em> gets stuck in local basins (0.87), yet standard Muon hits <strong>0.99</strong>! Why?
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">5 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Left figure (Static SK Spin Glass, 25 seeds):</strong> On an exact frustrated Sherrington-Kirkpatrick quadratic, GD hits 100% alignment at exact 2/&lambda;<sub>max</sub>. SignGD-Scaled averages only 59% alignment to S<sub>&infin;</sub> and survives up to 1.17&times; the theoretical limit (1.13&ndash;1.21&times; across seeds). RMSProp creates a dramatic 2&times; fractal band of alternating stable/unstable LRs — visual proof of "Many Edges".</li>
+            <li><strong>Right figure (Changing Nonlinear 3-Spin Glass, d=32, 10 seeds):</strong> A natural objection was "maybe SignGD only traps because H is static!" So we added a cubic 3-spin tensor so H(w<sub>t</sub>) rotates strongly along the trajectory (top-eigenvector rotation 0.70&ndash;0.75, SDP hardness gap 0.054).</li>
+            <li><strong>The cliffhanger for Slide 6:</strong> SignGD-Unscaled <em>still</em> locks into suboptimal local basins (&rho;<sub>loc</sub> = 1.00, &rho;<sub>basin</sub> = 0.87). Yet Muon-Unscaled hit &rho;<sub>basin</sub> = 0.99! That raised the big question: <em>Can we build a true Spectral Max-Cut spin glass that traps Muon too?</em></li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 6 — SPECTRAL MAX-CUT VS NON-ABELIAN O(4)^10
+           ================================================================ -->
+      <section class="slide" data-title="Spectral Max-Cut vs. Non-Abelian O(4)&#xB9;&#x2070;">
+        <div class="slide-header">
+          <div class="kicker teal">Part II &middot; Spectral Max-Cut &amp; Smooth Escape</div>
+          <h1>Pinned Basis Traps Muon; Unpinned <span class="math">O</span>(4)<sup>10</sup> Lets Muon Escape</h1>
+          <p class="subtitle">
+            Pinning singular vectors makes Muon solve exact Spectral Max-Cut &mdash; flipping trapping onto Muon (<span class="math">&rho;</span><sub>basin</sub> = 0.85).
+            Unpinning into a non-Abelian <span class="math">O</span>(4)<sup>10</sup> spin glass lets Muon slide around barriers via continuous rotations (0.994 vs. SignGD 0.875).
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="fig-card" style="flex:1.15;">
+            <img src="../reports/figures/ext5/fig1_spectral_maxcut_spinglass.png" alt="Spectral Max-Cut and Non-Abelian O(4)^10 Spin Glass" />
+            <div class="fig-cap">
+              <span><strong>Left:</strong> Pinned-basis Spectral SK (20&times;20, c<sub>off</sub>=0) traps Muon (0.845 fixed / 0.882 changing 3-spin). <strong>Middle:</strong> Coupling c<sub>off</sub> unlocks rotations &rarr; 1.000. <strong>Right:</strong> Non-Abelian O(4)<sup>10</sup> traps SignGD (0.875) while Muon escapes (0.994).</span>
+              <span class="mono">ext5/fig1</span>
+            </div>
+          </div>
+
+          <div class="strip cols-3">
+            <div class="pill-card terra">
+              <div class="pill-title">1. Pinned Basis (c<sub>off</sub> = 0)</div>
+              Exact identity <span class="math">S</span><sub>op</sub>(<span class="math">H</span>) &equiv; <span class="math">S</span><sub>&infin;</sub>(<span class="math">H</span><sub>s</sub>). Trapping flips onto <strong>Muon</strong> (<span class="math">&rho;</span><sub>basin</sub> = <strong>0.845</strong> fixed, <strong>0.882</strong> changing; SignGD 0.973).
+            </div>
+            <div class="pill-card amber">
+              <div class="pill-title">2. Rotation Unlock (c<sub>off</sub> &gt; 0)</div>
+              Enabling off-diagonal basis coupling snaps Muon immediately from 0.845 &rarr; <strong>1.000 &plusmn; 0.000</strong>.
+            </div>
+            <div class="pill-card teal">
+              <div class="pill-title">3. Non-Abelian O(4)<sup>10</sup> Lift</div>
+              SignGD = discrete <span class="math">O</span>(1)<sup>160</sup> corners (traps at <strong>0.875</strong>). Muon = continuous <span class="math">O</span>(4)<sup>10</sup> Burer&ndash;Monteiro smooth lift (escapes to <strong>0.994</strong>)!
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">6 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Panel A (Exact Spectral Max-Cut):</strong> If you pin the singular basis (U<sub>*</sub>, V<sub>*</sub>) with zero off-diagonal coupling (c<sub>off</sub> = 0), Muon's polar step acts as &plusmn;1 on each singular value &sigma;<sub>i</sub> — so S<sub>op</sub>(H) is mathematically identical to S<sub>&infin;</sub>(H<sub>s</sub>)! Sure enough, Muon now gets trapped in suboptimal spectral Max-Cut basins (&rho;<sub>loc</sub> = 1.000, &rho;<sub>basin</sub> = 0.845 [0.75&ndash;0.96] fixed; 0.882 [0.76&ndash;0.97] on changing 3-spin with rot 0.52, SDP gap 0.050&ndash;0.057), while standard-basis SignGD sits at 0.973.</li>
+            <li><strong>Panel B (Why pinning was necessary):</strong> As soon as you turn on off-diagonal coupling c<sub>off</sub> = 1.50, Muon can rotate its singular vectors continuously instead of flipping discrete signs — and &rho;<sub>basin</sub> snaps to 1.000 &plusmn; 0.000!</li>
+            <li><strong>Panel C (Non-Abelian O(4)<sup>10</sup> Orthogonal Synchronization):</strong> What if the frustration is <em>genuinely basis-free</em>? Take K=10 blocks of 4&times;4 matrices coupled by frustrated random orthogonal rotations R<sub>ab</sub> &isin; O(4) (plus a changing 3-body cubic trace term, rotation 0.82). Every 4&times;4 block has to synchronize its orientation with conflicting neighbors!</li>
+            <li><strong>Deep theoretical connection (Burer&ndash;Monteiro / Boumal&ndash;Voroninski&ndash;Bandeira):</strong> SignGD only moves on discrete O(1)<sup>160</sup> = {&plusmn;1}<sup>160</sup> corners &rarr; traps at 0.875 [0.80&ndash;0.93]. Muon optimizes over the continuous manifold O(4)<sup>10</sup> — which is literally a smooth rank-4 Burer&ndash;Monteiro SDP lift! Continuous paths wrap around discrete energy barriers, letting Muon escape to &rho;<sub>basin</sub> = 0.994 [0.98&ndash;1.00].</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 7 — HOW REAL NEURAL NETWORKS RESOLVE MAX-CUT
+           ================================================================ -->
+      <section class="slide" data-title="How Real Neural Nets Resolve Max-Cut">
+        <div class="slide-header">
+          <div class="kicker teal">Part II &middot; Real Neural Networks</div>
+          <h1>Real Networks Resolve Max-Cut via PSD Gauss-Newton Structure</h1>
+          <p class="subtitle">
+            CIFAR-10 &amp; ICL Transformers self-align from 57% &rarr; 92% at EoS. Even random labels and 6,410 effective rank stay easy (<span class="math">&rho;</span><sub>basin</sub> = 1.00) &mdash; only chaotic unnormalized depth breaks frustration.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="stack-2">
+            <div class="fig-card" style="flex:0.96;">
+              <img src="../reports/figures/branch4/fig4_real_maxcut_layerwise.png" alt="Real neural networks dynamic self-alignment at EoS" />
+              <div class="fig-cap">
+                <span><strong>Dynamic Self-Alignment (CIFAR-10 &amp; ICL Transformer):</strong> Optimizers start unaligned (57&ndash;66%) and dynamically rotate into <strong>90&ndash;92%</strong> worst-case alignment at EoS (<span class="math">&rho;</span><sub>basin</sub> &approx; 0.96&ndash;1.00).</span>
+                <span class="mono">branch4/fig4</span>
+              </div>
+            </div>
+            <div class="fig-card" style="flex:1.04;">
+              <img src="../reports/figures/fu2/fig3_frustration_boundary.png" alt="Frustration boundary in neural networks" />
+              <div class="fig-cap">
+                <span><strong>Where Does Frustration Actually Appear?</strong> Random labels, Gaussian inputs &amp; 500&times; wider heads (eff. rank 6,410) all stay at <span class="math">&rho;</span><sub>basin</sub> = <strong>1.000</strong> because PSD J<sup>T</sup>J lacks sign frustration. Only a <strong>Depth-8 Chaotic-Init MLP</strong> (no LN/Res) breaks RMSProp (<strong>0.774 &plusmn; 0.19</strong>), while Muon stays <strong>0.999</strong>.</span>
+                <span class="mono">fu2/fig3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">7 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Top figure (Real nets solve Max-Cut dynamically):</strong> On real CIFAR-10 MLPs and In-Context Learning Transformers, initial alignment is mediocre (57&ndash;66%). Once training enters EoS, the optimizer and Hessian co-align to 90&ndash;92% of global worst-case sharpness (&rho;<sub>basin</sub> &approx; 0.96&ndash;1.00).</li>
+            <li><strong>Bottom figure (Why is real-net Max-Cut so easy?):</strong> We initially wondered if low-rank data structure or semantic labels were making Max-Cut easy. We systematically broke every benign assumption: random labels, isotropic Gaussian inputs, and a 500&times; effective-rank explosion (Wide-Head C=128, effective rank 6,410). <strong>None of them broke &rho;<sub>basin</sub> = 1.000!</strong></li>
+            <li><strong>The real mechanism:</strong> Near any reasonable initialization, the neural-net Hessian is dominated by the positive semi-definite Gauss-Newton term <code>H &approx; J<sup>T</sup>J</code>, which lacks the chaotic off-diagonal sign frustration of a spin glass.</li>
+            <li><strong>Finding the true breaking point:</strong> Only when you crank up the indefinite residual curvature term <code>&sum; r<sub>i</sub> &nabla;<sup>2</sup> f<sub>i</sub></code> — via a Depth-8 unnormalized chaotic-init MLP (<code>gain=2.8</code>, no LayerNorm/Residuals) — does genuine frustration emerge, dropping RMSProp to &rho;<sub>basin</sub> = 0.774 &plusmn; 0.19 while Muon's smooth O(m) geometry STILL stays at 0.999!</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 8 — FLATNESS BIAS & MULTI-MODE SPEEDUP ON REAL NETS
+           ================================================================ -->
+      <section class="slide" data-title="Flatness Bias &amp; Multi-Mode Speedup">
+        <div class="slide-header">
+          <div class="kicker teal">Part II &middot; Why Riding EoS Matters</div>
+          <h1>Flatness Bias Is Optimizer-Specific &mdash; and Spectral Flattening Drives 6&ndash;15&times; Speedup</h1>
+          <p class="subtitle">
+            On 60k MNIST, RMSProp lowers global sharpness while unscaled Muon balances gradient nuclear norm; on ICL Transformers, collapsing preconditioned <span class="math">&kappa;</span><sub>10</sub> drives an order-of-magnitude speedup.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="stack-2">
+            <div class="fig-card" style="flex:1.18;">
+              <img src="../reports/figures/ext1/fig2_mnist_flatness_and_alignment.png" alt="60k MNIST global flatness trajectories and alignment" />
+              <div class="fig-cap">
+                <span><strong>60k MNIST Flatness Trajectories:</strong> <strong>RMSProp</strong> genuinely drives global sharpness down (&lambda;<sub>max</sub>: 2.3&rarr;0.40, Tr(H): 72&rarr;48, S<sub>op</sub>: 17&rarr;9.1). <strong>Unscaled Muon</strong> locks to 97% of S<sub>op</sub> (&eta;S<sub>eff</sub>=2.22), yet raw global S<sub>op</sub> climbs (17&rarr;46.4) because &ucirc;<sup>T</sup>H&ucirc; = (2/&eta;)&Vert;g&Vert;<sub>*</sub>.</span>
+                <span class="mono">ext1/fig2</span>
+              </div>
+            </div>
+            <div class="fig-card" style="flex:0.82;">
+              <img src="../reports/figures/branch4/fig5_speedup_attribution.png" alt="ICL Transformer speedup attribution" />
+              <div class="fig-cap">
+                <span><strong>ICL Transformer Speedup Attribution:</strong> SOAP (24 steps) and Muon (53 steps) beat GD (352 steps) by <strong>6&ndash;15&times;</strong> by collapsing preconditioned top-10 condition number &kappa;<sub>10</sub>(H&#x0303;) from ~10&ndash;20 down to <strong>1.2&ndash;2.2</strong>.</span>
+                <span class="mono">branch4/fig5</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">8 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Answering "Does EoS always give a global flatness bias?":</strong> NO — it's sharply optimizer-dependent! On 60k width-16 Tanh MNIST (top plot), we logged raw global sharpness (&lambda;<sub>max</sub>, Tr(H), S<sub>&infin;</sub>, S<sub>op</sub>) directly alongside &eta;S<sub>eff</sub>.</li>
+            <li><strong>RMSProp genuinely flattens globally:</strong> &lambda;<sub>max</sub> drops 2.3 &rarr; 0.40, Tr(H) drops 72 &rarr; 48, S<sub>op</sub> drops 17 &rarr; 9.1, and S<sub>&infin;</sub> drops 4700 &rarr; 1400.</li>
+            <li><strong>Unscaled Muon tells a subtler story:</strong> Muon achieves 97% alignment to S<sub>op</sub> and rides exact EoS (&eta;S<sub>eff</sub> = 2.22), YET raw global sharpness climbs (&lambda;<sub>max</sub> &rarr; 2.99, Tr(H) &rarr; 297, S<sub>op</sub> &rarr; 46.4)! Why? Because unscaled Muon takes constant norm steps &Delta;W = &minus;&eta;UV<sup>T</sup> regardless of gradient size, so EoS equilibrium is <code>&ucirc;<sup>T</sup>H&ucirc; = (2/&eta;)&Vert;g&Vert;<sub>*</sub></code> — it can satisfy EoS while moving into sharper regions with larger nuclear-norm gradients, or stabilize via directional cancellation!</li>
+            <li><strong>Why Muon &amp; SOAP are still 6&ndash;15&times; faster (bottom plot):</strong> Speedup isn't about lower raw &lambda;<sub>max</sub> — it's about <em>spectral equalization</em>! Collapsing the preconditioned top-10 condition number &kappa;<sub>10</sub>(H&#x0303;) from 10&ndash;20 down to 1.2&ndash;2.2 lets all top modes progress in parallel at the stability ceiling.</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 9 — WILLIAM'S EDITABLE SECTION: SHAMPOO CENTRAL FLOW
+           ================================================================ -->
+      <section class="slide" data-title="Shampoo Central Flow (William)">
+        <div class="slide-header">
+          <div class="kicker-row">
+            <div class="kicker indigo">Part III &middot; The Second Lens: Central Flows</div>
+            <span class="badge william">William's Editable Section</span>
+          </div>
+          <h1>Shampoo Central Flow: Averaging Oscillations &mdash; Until <span class="math">&beta;</span><sub>2</sub> Drops</h1>
+          <p class="subtitle">
+            At slow preconditioner memory (<span class="math">&beta;</span><sub>2</sub> &rarr; 1), a smooth ODE predicts the averaged trajectory;
+            pushing <span class="math">&beta;</span><sub>2</sub> down toward Muon breaks the slow-memory approximation.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="grid-2">
+            <div class="fig-card">
+              <img src="../reports/figures/branch3/fig1_central_flow_overlay.png" alt="Shampoo-1S Central Flow ODE overlay across beta2" />
+              <div class="fig-cap">
+                <span><strong>Central Flow Overlay across &beta;<sub>2</sub>:</strong> Coupled ODE tracks midpoint/EMA trajectories accurately at slow memory (&beta;<sub>2</sub> = 0.99), then diverges as &beta;<sub>2</sub> &rarr; 0.</span>
+                <span class="mono">branch3/fig1</span>
+              </div>
+            </div>
+            <div class="fig-card">
+              <img src="../reports/shampoo-training/paired-errors.png" alt="William PR #1 paired forecast errors on MNIST and Fashion-MNIST" />
+              <div class="fig-cap">
+                <span><strong>Held-Out Checkpoint Audit (PR #1):</strong> 3-mode forecast hits <strong>0.043</strong> on MNIST at &beta;<sub>2</sub> = 0.99; first-order finite-memory correction blows up <strong>17&ndash;33&times;</strong> at &beta;<sub>2</sub> = 0.50.</span>
+                <span class="mono">shampoo-training/paired-errors</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- WILLIAM'S EDITABLE CALLOUT: Replace or expand with your exact framing -->
+          <div class="william-box">
+            <strong>William &mdash; editable talking points:</strong> Add your preferred derivation of the Shampoo Central Flow ODE, exact damping/checkpoint setup on 60k width-16 Tanh MNIST &amp; Fashion-MNIST, and why first-order finite-memory perturbation breaks down at <span class="math">&beta;</span><sub>2</sub> = 0.50.
+          </div>
+        </div>
+        <div class="slide-foot">9 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>WILLIAM'S SLIDE (Editable):</strong> Left bare intentionally so William (or his agent) can shape the Central Flow narrative, equations, and exact PR #1 highlights.</li>
+            <li><strong>Available assets ready to swap in:</strong> <code>../reports/shampoo-training/paired-errors.png</code>, <code>matched-edge-forecasts.png</code>, <code>forecast-example.png</code>, <code>mnist-paired-3089.png</code>, <code>independent-seeds.png</code>, <code>README.md</code>, and <code>../reports/figures/branch3/fig1_central_flow_overlay.png</code>.</li>
+            <li><strong>Key verified numbers:</strong> William's 3-mode forecast achieves 0.043 relative error on 60k MNIST at &beta;<sub>2</sub>=0.99, while first-order finite-memory perturbation blows up 17&times;&ndash;33&times; at &beta;<sub>2</sub>=0.50 — setting up the question for Slides 10&ndash;11: <em>what actually replaces Central Flow at intermediate &beta;<sub>2</sub>?</em></li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 10 — WILLIAM'S EDITABLE SECTION: LOSS SEPARATION & 3 RESIDUALS
+           ================================================================ -->
+      <section class="slide" data-title="Central Flow vs. Power Iteration (William)">
+        <div class="slide-header">
+          <div class="kicker-row">
+            <div class="kicker indigo">Part III &middot; Where Central Flow Hands Off</div>
+            <span class="badge william">William's Editable Section</span>
+          </div>
+          <h1>Three Regimes Across <span class="math">&beta;</span><sub>2</sub>: Neither Limit Explains the Middle</h1>
+          <p class="subtitle">
+            Our coupled 3&times;3 KKT solver matches William's <span class="math">&beta;</span><sub>2</sub> = 0.99 benchmark (0.086&ndash;0.095), while separating instantaneous <span class="math">L</span>(<span class="math">W</span><sub>t</sub>), midpoint <span class="math">L</span>(<span class="math">W</span>&#x0304;<sub>t</sub>), and ODE tracks.
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="fig-card" style="flex:1.18;">
+            <img src="../reports/figures/fu1/fig2_three_residuals_and_coupled_cf.png" alt="Three residuals across beta2 and coupled 3x3 KKT forecast" />
+            <div class="fig-cap">
+              <span><strong>Three Competing Models Across &beta;<sub>2</sub>:</strong> Frozen-B Central Flow holds near &beta;<sub>2</sub> &rarr; 1; memoryless Power Iteration + exact 2-cycle closure (&rarr; 0.00&ndash;0.01) hold near &beta;<sub>2</sub> &rarr; 0; <strong>both fail in [0.50, 0.88]</strong> while &eta;S<sub>eff</sub>/2 &approx; 1 holds everywhere.</span>
+              <span class="mono">fu1/fig2</span>
+            </div>
+          </div>
+
+          <!-- WILLIAM'S EDITABLE CALLOUT -->
+          <div class="william-box">
+            <strong>William &mdash; editable talking points:</strong> Highlight (1) separating the <span class="math">O</span>(<span class="math">&eta;</span><sup>2</sup>) instantaneous oscillation floor <span class="math">L</span>(<span class="math">W</span><sub>t</sub>) from midpoint/EMA <span class="math">L</span>(<span class="math">W</span>&#x0304;<sub>t</sub>), (2) coupled 3&times;3 KKT accuracy at <span class="math">&beta;</span><sub>2</sub> = 0.99, and (3) exact breakdown onset between 0.92 and 0.84.
+          </div>
+        </div>
+        <div class="slide-foot">10 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>WILLIAM'S SLIDE (Editable):</strong> Connects William's coupled 3-mode KKT benchmark directly into the fine &beta;<sub>2</sub> sweep!</li>
+            <li><strong>Verified numbers for Q&amp;A:</strong> Our upgraded coupled 3&times;3 KKT LCP solver (<code>max_kkt = 3.75e-16</code>) hits 0.086&ndash;0.095 forecast error at &beta;<sub>2</sub>=0.99, &eta;=0.018 (<code>top3_share = 39&ndash;43%</code>).</li>
+            <li><strong>Two honest footnotes to know if asked:</strong> (1) Follow-Up 1A uses &epsilon;=10<sup>&minus;4</sup> (matching William's damping) and fixed &eta;=0.036 across &beta;<sub>2</sub>; at exact &beta;<sub>2</sub>=0 with &epsilon;=10<sup>&minus;4</sup>, small-singular-value damping slightly blurs pure Muon, whereas Track 2 (<code>&epsilon;=10<sup>&minus;8</sup></code>) confirms exact Muon Power Iteration closure; (2) the next slide varies &epsilon; &isin; {10<sup>&minus;8</sup>, 10<sup>&minus;6</sup>, 10<sup>&minus;4</sup>} and &eta; &isin; {0.018, 0.036} jointly to prove scale invariance!</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 11 — INTERMEDIATE COUPLED-MEMORY REGIME & UNIVERSAL COLLAPSE
+           ================================================================ -->
+      <section class="slide" data-title="Intermediate Coupled-Memory Regime">
+        <div class="slide-header">
+          <div class="kicker amber">Part III &middot; New Dynamical Regime</div>
+          <h1>Between Central Flow &amp; Max-Cut Lies a Broadband Coupled-Memory Regime</h1>
+          <p class="subtitle">
+            Both endpoints lock to clean period-2 oscillations (&omega; = &pi;). At intermediate <span class="math">&beta;</span><sub>2</sub> &isin; [0.50, 0.88], preconditioner lag breeds subharmonic chaos &mdash; governed by one universal dimensionless parameter (<span class="math">R</span><sup>2</sup> = 0.921).
+          </p>
+        </div>
+
+        <div class="visual-area">
+          <div class="grid-2-weighted">
+            <div class="fig-card">
+              <img src="../reports/figures/fu1/fig1_temporal_fft_and_lags.png" alt="Temporal FFT period-2 waterfall and multi-lag autocorrelations" />
+              <div class="fig-cap">
+                <span><strong>Non-Monotonic Period-2 Waterfall:</strong> Period-2 FFT power drops from <strong>94% &rarr; 66% &rarr; 100%</strong> (MNIST) and <strong>84% &rarr; 29% &rarr; 100%</strong> (Fashion-MNIST); lag-4 cosine dips +0.75 &rarr; +0.18 &rarr; +1.00.</span>
+                <span class="mono">fu1/fig1</span>
+              </div>
+            </div>
+            <div class="fig-card">
+              <img src="../reports/figures/fu1/fig3_universal_breakdown_collapse.png" alt="Universal breakdown scaling collapse R^2 = 0.921" />
+              <div class="fig-cap">
+                <span><strong>Universal Breakdown Curve (36 runs, &epsilon; &times; &eta; &times; &beta;<sub>2</sub>):</strong> Active-subspace Gram swing &Vert;A&Vert;<sub>F</sub> / &Vert;V&#x0304; + &epsilon;I&Vert;<sub>F</sub> collapses Fr&eacute;chet error onto one law (<strong>log-log R<sup>2</sup> = 0.921</strong>).</span>
+                <span class="mono">fu1/fig3</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="strip">
+            <div class="pill-card amber">
+              <div class="pill-title">Physical Intuition (Delayed Feedback)</div>
+              At <span class="math">&beta;</span><sub>2</sub> &rarr; 1, <span class="math">V</span><sub>t</sub> is frozen. At <span class="math">&beta;</span><sub>2</sub> &rarr; 0, <span class="math">V</span><sub>t</sub> is instantaneous. At <span class="math">&beta;</span><sub>2</sub> &isin; [0.5, 0.88], <span class="math">V</span><sub>t</sub> oscillates on the <em>same 2-step timescale</em> as <span class="math">W</span><sub>t</sub> &mdash; creating coupled subharmonic chaos!
+            </div>
+            <div class="pill-card indigo">
+              <div class="pill-title">Why Nullspace Ratios Failed (R<sup>2</sup> = 0.235)</div>
+              Breakdown is controlled by relative Gram oscillation inside the <strong>active eigen-subspace</strong> (&Vert;<span class="math">A</span>&Vert;<sub>F</sub> / &Vert;<span class="math">V</span>&#x0304; + <span class="math">&epsilon;I</span>&Vert;<sub>F</sub>), not the dead nullspace floor &lambda;<sub>min</sub>.
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">11 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Left plot (The U-shaped / Waterfall signature):</strong> This is our cleanest proof that the intermediate regime is NOT just a boring linear interpolation between Central Flow and Max-Cut! Both endpoints (&beta;<sub>2</sub> = 0.99 and &beta;<sub>2</sub> = 0.00) concentrate 84&ndash;100% of oscillation energy at pure period-2 (&omega; = &pi;). In the middle (&beta;<sub>2</sub> &isin; [0.50, 0.88]), period-2 power plunges to 66% on MNIST and 29% on Fashion-MNIST, spectral entropy peaks (0.65&ndash;0.78), and lag-4 cosine drops from +0.75 &rarr; +0.18 &rarr; +1.00!</li>
+            <li><strong>Intuition for the audience:</strong> Think of pushing a swing with a delayed spring. If the spring is infinitely stiff (&beta;<sub>2</sub> &rarr; 1), it averages out &rarr; clean Central Flow. If the spring has zero delay (&beta;<sub>2</sub> &rarr; 0), it snaps instantaneously &rarr; clean 2-cycle Power Iteration / Max-Cut. When the spring's memory timescale (~1/(1&minus;&beta;<sub>2</sub>) &approx; 2&ndash;8 steps) matches the 2-step EoS bounce, weights and preconditioner beat against each other into quasi-periodic/broadband motion!</li>
+            <li><strong>Right plot (Universal Scaling Collapse):</strong> Across 36 MNIST runs varying damping &epsilon; &isin; {10<sup>&minus;8</sup>, 10<sup>&minus;6</sup>, 10<sup>&minus;4</sup>}, LR &eta; &isin; {0.018, 0.036}, and &beta;<sub>2</sub>, naive nullspace scaling &Vert;A&Vert;<sub>op</sub>/&lambda;<sub>min</sub>(V&#x0304;+&epsilon;I) fails completely (R<sup>2</sup> = 0.235). Switching to the active-subspace Gram swing <code>&Vert;A&Vert;<sub>F</sub> / &Vert;V&#x0304; + &epsilon;I&Vert;<sub>F</sub></code> collapses all 36 runs onto a single universal breakdown law with log-log <strong>R<sup>2</sup> = 0.921</strong>!</li>
+          </ul>
+        </aside>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 12 — UNIFIED SYNTHESIS
+           ================================================================ -->
+      <section class="slide" data-title="Unified Synthesis">
+        <div class="slide-header">
+          <div class="kicker">Synthesis &middot; Putting Both Lenses Together</div>
+          <h1>How Optimizers Find, Reach, and Ride the Edge of Stability</h1>
+          <p class="subtitle">
+            Real-net PSD structure + continuous spectral geometry resolve the Max-Cut paradox &mdash; while preconditioner memory <span class="math">&beta;</span><sub>2</sub> selects which dynamical regime governs EoS.
+          </p>
+        </div>
+
+        <div class="visual-area" style="gap:14px;">
+          <!-- Top: Regime Spectrum Bar SVG -->
+          <svg viewBox="0 0 1184 128" width="100%" height="128" style="flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="8" width="1180" height="114" rx="12" fill="#FFFFFF" stroke="#E2DACB" stroke-width="1.5"/>
+            <text x="24" y="33" font-size="12.5" font-weight="800" fill="#475569" letter-spacing="0.08em">THE &beta;&#x2082; PHASE DIAGRAM (UNIVERSAL LAW: &eta; &middot; Seff / 2 &approx; 1 EVERYWHERE)</text>
+
+            <!-- 3 Colored Phase Blocks -->
+            <rect x="24" y="46" width="356" height="58" rx="8" fill="#EAEBFC" stroke="#3730A3" stroke-width="1.5"/>
+            <text x="202" y="70" text-anchor="middle" font-size="14.5" font-weight="800" fill="#3730A3">&beta;&#x2082; &rarr; 1  &middot;  Smooth Central Flow</text>
+            <text x="202" y="91" text-anchor="middle" font-size="12.5" fill="#4338CA">Frozen V&#x0304; &middot; Coupled KKT ODE &middot; Pure Period-2 (84&ndash;94%)</text>
+
+            <rect x="396" y="46" width="392" height="58" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.5"/>
+            <text x="592" y="70" text-anchor="middle" font-size="14.5" font-weight="800" fill="#B45309">&beta;&#x2082; &isin; [0.50, 0.88]  &middot;  Coupled-Memory Chaos</text>
+            <text x="592" y="91" text-anchor="middle" font-size="12.5" fill="#92400E">Subharmonic / Broadband (29&ndash;66%) &middot; Gram Swing R&sup2; = 0.921</text>
+
+            <rect x="804" y="46" width="356" height="58" rx="8" fill="#E6F4F1" stroke="#0F766E" stroke-width="1.5"/>
+            <text x="982" y="70" text-anchor="middle" font-size="14.5" font-weight="800" fill="#0F766E">&beta;&#x2082; &rarr; 0  &middot;  Discrete Power Iteration / Max-Cut</text>
+            <text x="982" y="91" text-anchor="middle" font-size="12.5" fill="#115E59">SignGD / Muon &middot; Exact 2-Cycle (100% Period-2)</text>
+          </svg>
+
+          <!-- Middle: Clean Optimizer Comparison Table -->
+          <table class="synth">
+            <thead>
+              <tr>
+                <th style="width:17%;">Optimizer</th>
+                <th style="width:18%;">Norm Ball</th>
+                <th style="width:23%;">Finds Worst-Case EoS?</th>
+                <th style="width:22%;">Real-Net Flatness Bias</th>
+                <th style="width:20%;">Optimization Payoff</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="opt-tag opt-gd">GD</span></td>
+                <td>&#x2113;<sub>2</sub> sphere</td>
+                <td><strong>Always</strong> (easy power iter.)</td>
+                <td>Flattens &lambda;<sub>max</sub> only (1 mode)</td>
+                <td>Sequential, slow (1&times;)</td>
+              </tr>
+              <tr>
+                <td><span class="opt-tag opt-sign">SignGD / RMSProp</span></td>
+                <td>&#x2113;<sub>&infin;</sub> hypercube (2<sup>d</sup> corners)</td>
+                <td><span class="hl-terra">Traps on spin glass</span> (0.87);<br/>Real nets: <strong>yes</strong> (PSD J<sup>T</sup>J)</td>
+                <td><span class="hl-teal">Genuinely lowers global</span> &lambda;<sub>max</sub>, Tr(H), S<sub>op</sub>, S<sub>&infin;</sub></td>
+                <td>Coordinate scaling;<br/>Many Edges if chaotic</td>
+              </tr>
+              <tr>
+                <td><span class="opt-tag opt-shampoo">Shampoo / SOAP</span></td>
+                <td>Adaptive spectral / Kronecker</td>
+                <td><strong>Yes</strong> (90&ndash;95% on real nets);<br/>Central Flow at slow &beta;<sub>2</sub></td>
+                <td>Balances modes &amp; lowers preconditioned &kappa;<sub>10</sub></td>
+                <td>Parallel modes;<br/><strong>up to 15&times; speedup</strong></td>
+              </tr>
+              <tr>
+                <td><span class="opt-tag opt-muon">Muon (&beta;<sub>2</sub> = 0)</span></td>
+                <td>Spectral ball <em>O</em>(<em>m</em>) (continuous)</td>
+                <td><span class="hl-teal">Escapes O(4)<sup>10</sup></span> (0.994);<br/>Real nets: <strong>97% of S<sub>op</sub></strong></td>
+                <td>Balances &Vert;g&Vert;<sub>*</sub> (raw S<sub>op</sub> rises if unscaled!)</td>
+                <td>Equalizes &sigma;<sub>1</sub>&hellip;&sigma;<sub>r</sub>;<br/><strong>6&ndash;7&times; speedup</strong></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Bottom: 2 Crisp Takeaway Cards -->
+          <div class="strip">
+            <div class="pill-card teal">
+              <div class="pill-title">Takeaway 1 &middot; Geometry Beats Combinatorics</div>
+              Real neural nets avoid NP-hard Max-Cut via PSD Gauss-Newton curvature &mdash; and even under genuine non-Abelian frustration, Muon's continuous <span class="math">O</span>(<span class="math">m</span>) manifold escapes discrete traps.
+            </div>
+            <div class="pill-card indigo">
+              <div class="pill-title">Takeaway 2 &middot; Open Question for Next Wave</div>
+              Can we write a <strong>coupled 2-cycle Central Flow</strong> (or active-subspace closure) that bridges the <span class="math">&beta;</span><sub>2</sub> &isin; [0.50, 0.88] chaotic band &mdash; and test whether weight decay restores global flatness for Muon?
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">12 / 12</div>
+
+        <aside class="notes">
+          <ul>
+            <li><strong>Big closing synthesis:</strong> Walk cleanly across the top phase diagram and the 4-row table so the audience leaves with one unified mental model.</li>
+            <li><strong>Question 1 — What sharpness do they actually find?</strong> On frustrated spin glasses, discrete SignGD traps in suboptimal local basins (&rho;<sub>basin</sub> = 0.87, "Many Edges"), while Muon only traps if you artificially pin its singular basis — otherwise its continuous O(m) geometry acts like a Burer&ndash;Monteiro smooth lift and finds 99.4% of global worst-case sharpness. On real neural nets, PSD Gauss-Newton structure makes Max-Cut easy for everyone (90&ndash;97% alignment), unless unnormalized chaotic depth injects severe indefinite curvature.</li>
+            <li><strong>Question 2 — What does riding EoS mean for implicit bias &amp; speed?</strong> Riding EoS flattens curvature along the oscillating direction, but global flatness is optimizer-specific: RMSProp genuinely lowers global sharpness, whereas unscaled Muon locks to 97% of S<sub>op</sub> while balancing gradient nuclear norm &Vert;g&Vert;<sub>*</sub> — yet still gains 6&ndash;15&times; speedup by collapsing preconditioned &kappa;<sub>10</sub> &rarr; 1.2&ndash;2.2.</li>
+            <li><strong>Question 3 — Where do the two lenses meet?</strong> &beta;<sub>2</sub> &rarr; 1 is Smooth Central Flow; &beta;<sub>2</sub> &rarr; 0 is Discrete Power-Iteration Max-Cut; and &beta;<sub>2</sub> &isin; [0.50, 0.88] is a newly characterized coupled-memory broadband regime whose breakdown collapses onto active-subspace Gram swing with R<sup>2</sup> = 0.921!</li>
+          </ul>
+        </aside>
+      </section>
+
+    </div><!-- /#stage-wrap -->
+  </div><!-- /#app -->
+
+  <!-- Speaker Notes Drawer -->
+  <div id="notes-drawer" aria-hidden="true">
+    <div class="notes-head">
+      <span id="notes-title">Speaker Notes &mdash; Slide 1</span>
+      <span>Press N to hide</span>
+    </div>
+    <div id="notes-content"></div>
+  </div>
+
+  <!-- Overview Grid Overlay -->
+  <div id="grid-overlay" aria-hidden="true">
+    <div class="grid-header">
+      <h2>Slide Overview (Click any slide to jump &middot; Esc or G to close)</h2>
+      <button id="grid-close" style="background:#334155;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:700;">Close</button>
+    </div>
+    <div class="grid-thumbs" id="grid-thumbs"></div>
+  </div>
+
+  <!-- Image Zoom Lightbox -->
+  <div id="lightbox" aria-hidden="true">
+    <img id="lightbox-img" src="" alt="Zoomed figure" />
+  </div>
+
+  <!-- Minimal Floating HUD -->
+  <div id="hud">
+    <button id="btn-prev" title="Previous (Left Arrow)">&lsaquo;</button>
+    <span id="slide-counter">1 / 12</span>
+    <button id="btn-next" title="Next (Right Arrow / Space)">&rsaquo;</button>
+    <button id="btn-notes" title="Toggle Speaker Notes (N)">Notes</button>
+    <button id="btn-grid" title="Overview Grid (G)">Grid</button>
+    <button id="btn-fs" title="Fullscreen (F)">Full</button>
+    <button id="btn-print" title="Print / Save 16:9 PDF">PDF</button>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const stageWrap = document.getElementById('stage-wrap');
+      const app = document.getElementById('app');
+      const counter = document.getElementById('slide-counter');
+      const notesDrawer = document.getElementById('notes-drawer');
+      const notesTitle = document.getElementById('notes-title');
+      const notesContent = document.getElementById('notes-content');
+      const btnNotes = document.getElementById('btn-notes');
+      const gridOverlay = document.getElementById('grid-overlay');
+      const gridThumbs = document.getElementById('grid-thumbs');
+      const lightbox = document.getElementById('lightbox');
+      const lightboxImg = document.getElementById('lightbox-img');
+
+      let idx = 0;
+      let notesOpen = false;
+      let gridOpen = false;
+
+      function parseHash() {
+        const m = location.hash.match(/^#(\d+)$/);
+        if (m) {
+          const n = parseInt(m[1], 10) - 1;
+          if (n >= 0 && n < slides.length) return n;
+        }
+        return 0;
+      }
+
+      function rescale() {
+        const padX = 28;
+        const padY = notesOpen ? 236 : 36;
+        const availW = Math.max(320, window.innerWidth - padX);
+        const availH = Math.max(200, window.innerHeight - padY);
+        const scale = Math.min(availW / 1280, availH / 720);
+        stageWrap.style.transform = `scale(${scale.toFixed(4)})`;
+      }
+
+      function renderNotes() {
+        const s = slides[idx];
+        const title = s.getAttribute('data-title') || `Slide ${idx + 1}`;
+        notesTitle.textContent = `Speaker Notes \u2014 Slide ${idx + 1}: ${title}`;
+        const aside = s.querySelector('aside.notes');
+        notesContent.innerHTML = aside ? aside.innerHTML : '<p>No speaker notes for this slide.</p>';
+      }
+
+      function show(newIdx) {
+        idx = Math.max(0, Math.min(slides.length - 1, newIdx));
+        slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+        counter.textContent = `${idx + 1} / ${slides.length}`;
+        history.replaceState(null, '', `#${idx + 1}`);
+        renderNotes();
+      }
+
+      function toggleNotes(force) {
+        notesOpen = typeof force === 'boolean' ? force : !notesOpen;
+        notesDrawer.classList.toggle('open', notesOpen);
+        app.classList.toggle('notes-open', notesOpen);
+        document.body.classList.toggle('notes-visible', notesOpen);
+        btnNotes.classList.toggle('active-btn', notesOpen);
+        rescale();
+      }
+
+      function buildGrid() {
+        gridThumbs.innerHTML = '';
+        slides.forEach((s, i) => {
+          const item = document.createElement('div');
+          item.className = 'thumb-item' + (i === idx ? ' current' : '');
+
+          const preview = document.createElement('div');
+          preview.className = 'thumb-preview';
+          const clone = s.cloneNode(true);
+          clone.classList.add('active');
+          preview.appendChild(clone);
+
+          const label = document.createElement('div');
+          label.className = 'thumb-label';
+          label.innerHTML = `<span>${i + 1}. ${s.getAttribute('data-title') || ''}</span>`;
+
+          item.appendChild(preview);
+          item.appendChild(label);
+          item.addEventListener('click', () => {
+            show(i);
+            toggleGrid(false);
+          });
+          gridThumbs.appendChild(item);
+        });
+
+        requestAnimationFrame(() => {
+          gridThumbs.querySelectorAll('.thumb-preview').forEach(box => {
+            const w = box.clientWidth;
+            const sc = w / 1280;
+            const s = box.querySelector('.slide');
+            if (s) s.style.transform = `scale(${sc.toFixed(4)})`;
+          });
+        });
+      }
+
+      function toggleGrid(force) {
+        gridOpen = typeof force === 'boolean' ? force : !gridOpen;
+        gridOverlay.classList.toggle('open', gridOpen);
+        if (gridOpen) buildGrid();
+      }
+
+      // Click any figure image to zoom in lightbox
+      document.querySelectorAll('.fig-card img').forEach(img => {
+        img.addEventListener('click', (e) => {
+          e.stopPropagation();
+          lightboxImg.src = img.src;
+          lightbox.classList.add('open');
+        });
+      });
+
+      lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+      document.getElementById('btn-prev').addEventListener('click', () => show(idx - 1));
+      document.getElementById('btn-next').addEventListener('click', () => show(idx + 1));
+      document.getElementById('btn-notes').addEventListener('click', () => toggleNotes());
+      document.getElementById('btn-grid').addEventListener('click', () => toggleGrid());
+      document.getElementById('grid-close').addEventListener('click', () => toggleGrid(false));
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+      document.getElementById('btn-fs').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (lightbox.classList.contains('open')) {
+          if (e.key === 'Escape') lightbox.classList.remove('open');
+          return;
+        }
+        if (gridOpen) {
+          if (e.key === 'Escape' || e.key.toLowerCase() === 'g') toggleGrid(false);
+          return;
+        }
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault(); show(idx + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault(); show(idx - 1);
+        } else if (e.key === 'Home') {
+          show(0);
+        } else if (e.key === 'End') {
+          show(slides.length - 1);
+        } else if (e.key.toLowerCase() === 'n') {
+          toggleNotes();
+        } else if (e.key.toLowerCase() === 'g') {
+          toggleGrid();
+        } else if (e.key.toLowerCase() === 'f') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        }
+      });
+
+      window.addEventListener('resize', rescale);
+      window.addEventListener('hashchange', () => show(parseHash()));
+
+      show(parseHash());
+      rescale();
+    })();
+  </script>
+</body>
+</html>

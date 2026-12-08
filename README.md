@@ -9,6 +9,7 @@ Full-batch deterministic experimental framework investigating **Edge of Stabilit
 The complete Distill-style narrative report — with **all 34 high-DPI figures base64-embedded** into a single self-contained HTML file — lives at:
 
 - **Primary Report:** [`reports/index.html`](reports/index.html) (also linked via root [`index.html`](index.html))
+- **Presentation Slides (12-Slide Deck):** [`slides/index.html`](slides/index.html) — lightweight, picture-first 16:9 HTML/CSS deck with presenter notes (`N`), overview grid (`G`), figure zoom-on-click, and 16:9 PDF print support (`Cmd/Ctrl+P`). **Slides 9 & 10 are clearly marked (`WILLIAM'S EDITABLE SECTION`)** for William or his AI agent to edit directly.
 - **Final Shampoo forecast report:** [Read the short report](reports/shampoo-training/README.md) · [Download the short HTML report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html).
 - **Shampoo Training Companion Study (William's PR #1):** [Earlier results and files](https://github.com/thanushpatlolla/18s/blob/8456e7f3abb4de5673edea8e46796cecc11f6c0e/reports/shampoo-training/README.md)
 
@@ -18,13 +19,14 @@ The complete Distill-style narrative report — with **all 34 high-DPI figures b
 git clone git@github.com:thanushpatlolla/18s.git
 cd 18s
 
-# Option 1: Open directly in a browser (fully offline / self-contained)
-open reports/index.html          # macOS
-# xdg-open reports/index.html    # Linux
+# Option 1: Open directly in a browser (works offline!)
+open slides/index.html           # 12-slide presentation deck (macOS)
+open reports/index.html          # Full 34-figure Distill report (macOS)
+# xdg-open slides/index.html     # Linux
 
-# Option 2: Serve locally (keeps relative links to reports/shampoo-training/ active)
+# Option 2: Serve locally (keeps all relative links active)
 python3 -m http.server 8000
-# Then open http://localhost:8000/reports/index.html
+# Then open http://localhost:8000/slides/index.html or http://localhost:8000/reports/index.html
 ```
 
 > **Note for AI Agents:** The full report is already built and committed on `main` (and `report/morning-briefing`) at `reports/index.html`. Structured machine-readable metrics for every experiment are in `reports/*_summary.json`, and individual PNG figures are in `reports/figures/<track>/`.
@@ -54,6 +56,7 @@ All code, configs, unit tests, lightweight summary JSONs, and figures are organi
 
 ## Repository Structure
 
+- `slides/index.html`: Lightweight, agent-editable 12-slide 16:9 HTML/CSS presentation deck linking directly to `reports/figures/` and `reports/shampoo-training/` (Slides 9 & 10 marked for William).
 - `index.html` & `reports/index.html`: Self-contained Distill-style HTML research report (34 embedded figures).
 - `reports/shampoo-training/`: William's ground-truth held-out checkpoint forecast study and CSV/PDF data.
 - `src/`: Core optimizers (exact SVD for Muon, float64 matrix roots), Tier 1–3 & extension models, exact Hessian & float64 Lanczos HVP, tri-alignment & worst-case sharpness solvers, coupled $3\times 3$ KKT Central Flow ODE solver, diagnostics, plotting, and HTML math formatter.
