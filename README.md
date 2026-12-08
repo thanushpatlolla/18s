@@ -9,8 +9,8 @@ Full-batch deterministic experimental framework investigating **Edge of Stabilit
 The complete Distill-style narrative report — with **all 34 high-DPI figures base64-embedded** into a single self-contained HTML file — lives at:
 
 - **Primary Report:** [`reports/index.html`](reports/index.html) (also linked via root [`index.html`](index.html))
-- **Final Shampoo forecast report:** [Read the results and figure](reports/shampoo-training/README.md) · [Download the illustrated HTML report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html).
-- **Shampoo Training Companion Study (William's PR #1):** [`reports/shampoo-training/README.md`](reports/shampoo-training/README.md)
+- **Final Shampoo forecast report:** [Read the short report](reports/shampoo-training/README.md) · [Download the short HTML report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html).
+- **Shampoo Training Companion Study (William's PR #1):** [Earlier results and files](https://github.com/thanushpatlolla/18s/blob/8456e7f3abb4de5673edea8e46796cecc11f6c0e/reports/shampoo-training/README.md)
 
 ### Quick Ways to Open the Report (for Friends & Agents)
 
