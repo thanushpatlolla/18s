@@ -1,0 +1,10 @@
+# Small score tables and the specific checkpoints used for this report.
+!data/
+!quartic/checkpoint-*.npz
+!quartic/statistics.npz
+!nonlinear/inputs/*.npz
+quartic/paths/
+quartic/refined/
+quartic/recomputed/
+nonlinear/training/
+nonlinear/*.csv

@@ -4,6 +4,8 @@ Shampoo uses recent gradients to decide how far to step. How much history it kee
 
 [Quadratic follow-up with an exact local formula for the forecast error](quadratic-flow-cutoff/)
 
+[Checkpoint follow-up on MNIST](checkpoint-misses/) measures the one-update correction during uninterrupted training and tests why the same checkpoint failed to predict later errors on a quartic loss.
+
 [Review of the MNIST-quartic central-flow study: what its error forecasts do and do not show](mnist-quartic-review.md)
 
 ## What we predicted
