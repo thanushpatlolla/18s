@@ -10,6 +10,7 @@ The complete Distill-style narrative report — with **all 34 high-DPI figures b
 
 - **Primary Report:** [`reports/index.html`](reports/index.html) (also linked via root [`index.html`](index.html))
 - **Presentation Slides (14-Slide Deck):** [`slides/deck.pdf`](slides/deck.pdf) (compiled 16:9 PDF, ready to open/present anywhere) · [`slides/index.html`](slides/index.html) (editable interactive source with presenter notes `N`, overview grid `G`, and click-to-zoom) · [`slides/narrative.md`](slides/narrative.md) (slide-by-slide story & editing guide for teammates). **Slides 11 & 12 are clearly marked (`WILLIAM'S EDITABLE SECTION`)** for William or his AI agent to edit directly.
+- [When does one-sided Shampoo diverge from its central-flow forecast on a quadratic?](reports/shampoo-training/quadratic-flow-cutoff/) Derivation, learning curves, code, and every measured midpoint error.
 - **Final Shampoo forecast report:** [Read the short report](reports/shampoo-training/README.md) · [Download the short HTML report](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/reports/shampoo-training/final-report.html).
 - **Shampoo Training Companion Study (William's PR #1):** [Earlier results and files](https://github.com/thanushpatlolla/18s/blob/8456e7f3abb4de5673edea8e46796cecc11f6c0e/reports/shampoo-training/README.md)
 

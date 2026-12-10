@@ -2,6 +2,8 @@
 
 Shampoo uses recent gradients to decide how far to step. How much history it keeps changes what happens when the weights bounce. On three handwritten-digit networks, longer memory made it easier to predict where the middle of the bounce would go. The forecast started beating simpler predictions even while the weights were far above the frozen edge.
 
+[Quadratic follow-up with an exact local formula for the forecast error](quadratic-flow-cutoff/)
+
 ## What we predicted
 
 A network learns by adjusting numbers called weights. Late in training, those weights can bounce back and forth even as they drift in one direction. We took the middle of two consecutive steps and tried to predict where that middle would be 32 steps later. Then we let training continue and checked.
