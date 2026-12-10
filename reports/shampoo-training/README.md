@@ -4,6 +4,8 @@ Shampoo uses recent gradients to decide how far to step. How much history it kee
 
 [Quadratic follow-up with an exact local formula for the forecast error](quadratic-flow-cutoff/)
 
+[Review of the MNIST-quartic central-flow study: what its error forecasts do and do not show](mnist-quartic-review.md)
+
 ## What we predicted
 
 A network learns by adjusting numbers called weights. Late in training, those weights can bounce back and forth even as they drift in one direction. We took the middle of two consecutive steps and tried to predict where that middle would be 32 steps later. Then we let training continue and checked.
