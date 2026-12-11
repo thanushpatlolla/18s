@@ -1,0 +1,85 @@
+% Official-style NeurIPS Workshop LaTeX formatting (5.5in x 9in, classic title rules & margins)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{neurips_workshop}[2026/12/10 NeurIPS Workshop Paper Style]
+
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+
+% Page geometry: standard NeurIPS (5.5in textwidth, 9in textheight, US Letter)
+\setlength{\paperwidth}{8.5in}
+\setlength{\paperheight}{11in}
+\setlength{\textwidth}{5.5in}
+\setlength{\textheight}{9.0in}
+\setlength{\oddsidemargin}{0.5in}
+\setlength{\evensidemargin}{0.5in}
+\setlength{\topmargin}{-0.35in}
+\setlength{\headheight}{12pt}
+\setlength{\headsep}{18pt}
+\setlength{\footskip}{28pt}
+
+% Paragraph spacing (NeurIPS convention)
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+
+% Typography: clean Times-like font matching NeurIPS (falls back gracefully under XeTeX/tectonic)
+\RequirePackage{mathptmx}
+
+% Running footer (NeurIPS workshop style)
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\cfoot{\thepage}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+  \lfoot{\footnotesize\textit{MIT 18.S995 Final Project Writeup (NeurIPS Workshop Format).}}
+  \rfoot{\thepage}
+}
+
+% Title block with classic NeurIPS 4pt top rule and 1pt bottom rule
+\newcommand{\@toptitlebar}{\hrule height 4\p@ \vskip 0.25in \vskip -\parskip}
+\newcommand{\@bottomtitlebar}{\vskip 0.29in \vskip -\parskip \hrule height 1\p@ \vskip 0.09in}
+
+\renewcommand{\maketitle}{%
+  \thispagestyle{firstpage}%
+  \begin{center}
+    \@toptitlebar
+    {\LARGE\bf \@title \par}
+    \@bottomtitlebar
+    \vskip 0.14in
+    {\normalsize \@author \par}
+    \vskip 0.22in
+  \end{center}
+}
+
+% NeurIPS-style centered Abstract with 0.5in left/right indentation
+\renewenvironment{abstract}{%
+  \vskip 0.04in
+  \centerline{\large\bf Abstract}
+  \vspace{0.35em}
+  \begin{quote}\small
+}{%
+  \end{quote}
+  \vskip 0.12in
+}
+
+% Section heading sizes and spacing (NeurIPS standard)
+\titleformat{\section}{\large\bfseries}{\thesection}{0.75em}{}
+\titlespacing*{\section}{0pt}{1.15ex plus 0.4ex minus 0.2ex}{0.55ex plus 0.2ex}
+
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.75em}{}
+\titlespacing*{\subsection}{0pt}{0.95ex plus 0.3ex minus 0.2ex}{0.4ex plus 0.15ex}
+
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.75em}{}
+\titlespacing*{\subsubsection}{0pt}{0.8ex plus 0.2ex minus 0.1ex}{0.3ex plus 0.1ex}
+
+% Float spacing
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+
+\endinput
