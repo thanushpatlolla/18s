@@ -66,10 +66,8 @@ Removing memory ($\beta_2 \to 0$) makes the preconditioner react instantaneously
 On adversarial landscapes inspired by frustrated spin glasses, discrete SignGD steps lock into suboptimal local Max-Cut peaks, whereas Muon escapes via smooth orthogonal rotations.
 A first-order stability analysis explains why: SignGD's flat sign map makes every suboptimal bounce attracting, while Muon's smooth polar update repels suboptimal saddles.
 On real neural networks, however, neither optimizer suffers spin-glass trapping: positive semidefinite Gauss--Newton curvature ($J^\top J$) keeps worst-case sharpness tractable, and trapping re-emerges only in an unnormalized deep network without LayerNorm or residual connections.
-Once real networks reach this non-Euclidean EoS, its implicit flatness bias diverges from GD: RMSProp consistently flattens global sharpness, whereas unscaled Muon can train in \emph{sharper} regions by balancing directional curvature against the gradient nuclear norm; matrix preconditioners (Muon, Shampoo, SOAP) still reach $6\text{--}15\times$ speedups by equalizing curvature across modes.
-Finally, we derive a Central Flow for one-sided Shampoo and locate where it breaks down as $\beta_2$ goes from $1$ to $0$.
-On a two-column quadratic, exact thresholds $\beta_{\mathrm{rot}}(r) = (r+2)/(r(2r+1)) < \beta_c(r) = r/(2r^2-3r+2)$ separate its central-flow state from the Muon-like cycle, with a bistable, hysteretic window between them that frozen-preconditioner reasoning misplaces.
-On MNIST, the flow predicts the next update almost exactly, but information at a checkpoint does not predict when its forecast fails, and checkpoints at the training learning rate lie outside the flow's domain; sweeping $\beta_2$ exposes an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where the preconditioner oscillates on the same timescale as the weights---breaking both slow-memory Central Flows and the memoryless $\beta_2 = 0$ Max-Cut limit.
+Once real networks reach this non-Euclidean EoS, its implicit flatness bias diverges from GD: RMSProp consistently flattens global sharpness, whereas unscaled Muon can train in \emph{sharper} regions by balancing directional curvature against the gradient nuclear norm; matrix preconditioners (Muon, Shampoo, SOAP) still achieve $6\text{--}15\times$ speedups by equalizing curvature across singular modes.
+Finally, we derive a Central Flow for one-sided Shampoo; sweeping $\beta_2$ from $1$ to $0$ pinpoints analytically and empirically where this flow breaks down, exposing an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where the preconditioner oscillates on the same timescale as the weights---breaking both slow-memory Central Flows and the memoryless $\beta_2 = 0$ Max-Cut limit.
 Reaching the $\beta_2 = 0$ endpoint itself restores a clean reduced-order Central Flow for Muon on curved valleys, governed by the exact same polar derivative that explains Muon's escape from spin-glass traps.
 \end{abstract}
 
@@ -158,14 +156,10 @@ The \emph{worst-case directional curvature} over the entire unit ball defines th
   \label{eq:sworst}
 \end{equation}
 
-\paragraph{Non-Euclidean power iteration and why we split alignment into two factors.}
-On a quadratic loss $\frac{1}{2}w^\top H w$, standard GD repeatedly multiplies by $H$; normalizing each step ($v \mapsto Hv/\|Hv\|_2$) is classical \emph{power iteration}, which always converges to the unique top eigenvector $v_1$ of $H$.
-The non-Euclidean analogue replaces $\ell_2$ normalization with the optimizer's steepest-descent map: \emph{Sign Power Iteration} iterates $v \mapsto \sgn(Hv)$ (matching SignGD's bounce), while \emph{Spectral Power Iteration} iterates $U \mapsto \polar(H[U])$ (applying Muon's SVD polar factor repeatedly to $H[U]$).
-Because non-Euclidean curvature landscapes can have many distinct local peaks, running power iteration from many random initializations (\emph{multi-start power iteration}, 20 restarts throughout) searches across basins to estimate the global worst-case sharpness $\Sworst(H)$.
-
-To test whether an optimizer's actual update direction $\uhat$ finds the true worst-case sharpness $\Sworst(H)$, we first measure global alignment $\rhoalign \coloneqq (\uhat^\top H \uhat)/\Sworst(H) \in [0, 1]$---the fraction of the worst possible curvature over all unit-ball directions that $\uhat$ actually experiences.
-However, observing $\rhoalign < 1$ is ambiguous: it could mean the optimizer simply has not finished converging to \emph{any} sharp direction yet, \emph{or} it could mean the optimizer converged completely onto a local curvature peak that is strictly lower than $\Sworst(H)$ (combinatorial trapping).
-To separate these two causes cleanly, we let $\Sloc(H, \uhat)$ denote the curvature reached by running Sign or Spectral Power Iteration starting \emph{only} from the optimizer's current direction $\uhat$---i.e., climbing to the top of the \emph{local hill} $\uhat$ is already on---and factorize global alignment as
+\paragraph{Power iteration and splitting alignment.}
+On a quadratic $\frac{1}{2}w^\top H w$, iterating $v \mapsto Hv/\|Hv\|_2$ (classical power iteration) finds the unique top eigenvector.
+Replacing $\ell_2$ normalization with the optimizer's update map gives \emph{Sign Power Iteration} ($v \mapsto \sgn(Hv)$) and \emph{Spectral Power Iteration} ($U \mapsto \polar(H[U])$); running 20 random restarts (\emph{multi-start power iteration}) searches across local peaks to estimate $\Sworst(H)$.
+To distinguish an unconverged update $\uhat$ from one trapped on a suboptimal local peak, we run power iteration starting \emph{only} from $\uhat$ to measure its local peak height $\Sloc(H, \uhat)$, factorizing global alignment $\rhoalign \coloneqq (\uhat^\top H \uhat)/\Sworst(H)$ as
 \begin{equation}
   \rhoalign \;=\; \rholoc \cdot \rhobasin,
   \qquad
@@ -174,36 +168,27 @@ To separate these two causes cleanly, we let $\Sloc(H, \uhat)$ denote the curvat
   \rhobasin \coloneqq \frac{\Sloc(H, \uhat)}{\Sworst(H)}.
   \label{eq:tri_align}
 \end{equation}
-Here $\rholoc \approx 1$ shows that $\uhat$ has already reached the top of its local curvature hill, while $\rhobasin < 1$ compares the height of that local hill against the tallest peak anywhere in the norm ball: finding $\rholoc \approx 1$ alongside $\rhobasin < 1$ proves the optimizer is trapped in a suboptimal local basin.
-
-\paragraph{Removing diagonal-shift inflation (excess capture ratio).}
-On a positive semidefinite matrix $H = cI + H_{\mathrm{off}}$ with zero-diagonal $H_{\mathrm{off}}$, shifting the diagonal upward by $cI$ adds the exact same constant $c\|v\|_2^2 = \Tr(H)$ to \emph{every} sign vector $v \in \{\pm 1\}^d$.
-Consequently, even a completely random sign guess gets expected curvature $\E_{\mathrm{rand}} = \Tr(H)$ (or $(m/d)\Tr(H)$ for random orthogonal matrices).
-When $c$ is large, this constant floor dominates both numerator and denominator of $\rhobasin$, pushing raw $\rhobasin$ artificially close to $1$ even when an optimizer is badly trapped.
-On exact spin-glass benchmarks we therefore also report the \emph{shift-invariant excess capture ratio}
+Here $\rholoc \approx 1$ means $\uhat$ sits atop its local curvature peak, while $\rhobasin < 1$ means that peak lies strictly below $\Sworst(H)$ (combinatorial trapping).
+Because adding a constant diagonal shift $cI$ raises every sign vector by the same random-guess floor $\E_{\mathrm{rand}} = \Tr(H)$ (or $(m/d)\Tr(H)$ for orthogonal matrices) and inflates raw $\rhobasin$ toward $1$, on exact spin glasses we also report the \emph{excess capture ratio}
 \begin{equation}
-  \rhotilde \;\coloneqq\; \frac{\Sloc(H, \uhat) - \E_{\mathrm{rand}}[\uhat^\top H \uhat]}{\Sworst(H) - \E_{\mathrm{rand}}[\uhat^\top H \uhat]},
+  \rhotilde \;\coloneqq\; \frac{\Sloc(H, \uhat) - \E_{\mathrm{rand}}}{\Sworst(H) - \E_{\mathrm{rand}}},
   \label{eq:excess}
 \end{equation}
-which simply subtracts the random-guess floor so that $\rhotilde = 0$ means no better than a random direction and $\rhotilde = 1$ means the global worst-case peak, invariant to adding any constant $cI$.
+which subtracts the random-guess floor ($0 = $ random direction, $1 = $ global optimum).
 
 % ==============================================================================
 \section{The Max-Cut Paradox: Local Trapping, Continuous Escape, and Gauss--Newton Rescue}
 \label{sec:maxcut}
 % ==============================================================================
 
-\subsection{Disambiguating ``Many Edges of Stability''}
-\label{sec:many_edges}
-In Euclidean GD, power iteration converges to a single top eigenvector $v_1$, producing one razor-sharp stability cliff at $\eta = 2/\lambda_{\max}(H)$.
-When researchers observe that non-Euclidean optimizers such as SignGD and Muon have ``many edges of stability'' \citep{zaika2026manyedges}, two distinct phenomena are frequently conflated.
-Our experiments separate them and yield \emph{opposite} verdicts for Muon:
-
+In Euclidean GD, power iteration finds a single top eigenvector $v_1$, producing one stability cliff at $\eta = 2/\lambda_{\max}(H)$.
+For non-Euclidean optimizers \citep{zaika2026manyedges}, two distinct mechanisms can produce ``many edges of stability'':
 \begin{enumerate}
-  \item \textbf{Multi-mode and gradient-norm-dependent edges (\emph{yes} in practice for Muon):} Spectral equalization brings many eigenmodes to the stability ceiling simultaneously (Figure~\ref{fig:fig7}; Section~\ref{sec:speedup}), and equation~\eqref{eq:unscaled_eos} allows unscaled polar steps to ride EoS across many different raw sharpness levels indexed by $\|G_t\|_*$ (Section~\ref{sec:flatness}).
-  \item \textbf{Combinatorial Max-Cut local-basin trapping ($\rhobasin < 1$) (\emph{no} in practice for Muon):} Although computing $\Sinf(H)$ or $\Sop(H)$ is NP-hard in the worst case, we show below that Muon avoids combinatorial trapping on realistic landscapes for two reasons: continuous $O(m)$ escape on basis-free frustrated matrices, and PSD Gauss--Newton dominance on real neural networks.
+  \item \textbf{Multi-mode and gradient-norm-dependent edges:} Spectral equalization drives many eigenmodes to the stability ceiling at once (Section~\ref{sec:flatness}), and equation~\eqref{eq:unscaled_eos} lets unscaled polar updates ride EoS at different raw sharpnesses indexed by $\|G_t\|_*$. Both occur routinely for Muon in practice.
+  \item \textbf{Combinatorial Max-Cut local-basin trapping ($\rhobasin < 1$):} Computing $\Sinf(H)$ or $\Sop(H)$ is NP-hard in the worst case, so an optimizer can lock onto a suboptimal curvature peak. Below we show that Muon avoids this trapping on realistic landscapes via continuous $O(m)$ escape on basis-free matrices and PSD Gauss--Newton dominance on real neural networks.
 \end{enumerate}
 
-\subsection{Spin-Glass Equivalence, Brute-Force Validation, and PSD-Shift Audit}
+\subsection{Spin-Glass Equivalence and Local Trapping}
 \label{sec:spinglass}
 Expanding SignGD's generalized sharpness~\eqref{eq:sworst} entry by entry gives
 \begin{equation}
@@ -214,28 +199,25 @@ which is identically the ground-state energy of an Ising spin glass---equivalent
 Negative off-diagonal couplings ($H_{ij} < 0$) push spins $s_i, s_j$ to disagree; on odd cycles with negative couplings, no sign assignment satisfies every edge (\emph{frustration}).
 For a first-order optimizer to hit the theoretical cliff $\eta \Sinf(H) = 2$ on an arbitrary Hessian, its dynamics would have to solve an NP-hard problem.
 
-\paragraph{What happens in practice on adversarial quadratics and changing 3-spin glasses?}
+\paragraph{Adversarial quadratics and changing 3-spin glasses.}
 We test two frustrated landscapes: (i) a static Sherrington--Kirkpatrick (SK) quadratic $H = cI - A/\sqrt{d}$ with $A_{ij} \in \{\pm 1\}$ shifted so $\lambda_{\min}(H) > 0$, and (ii) a state-dependent nonlinear 3-spin glass,
 \begin{equation}
   L(w) = \frac{1}{6}\sum_{i,j,k} J_{ijk} w_i w_j w_k + \frac{1}{2} w^\top H_0 w + \frac{c_{\mathrm{conf}}}{4}\big(\|w\|_2^2 - r^2\big)^2 + \frac{c_q}{4}\sum_i w_i^4,
   \label{eq:3spin}
 \end{equation}
 whose Hessian $H(w) = H_0 + \sum_k J_{:,:,k} w_k + \cdots$ rotates strongly along the trajectory (top-eigenvector rotation $0.70\text{--}0.75$) while staying frustrated everywhere.
-On $d = 64$ static SK (25 seeds), SignGD-Scaled achieves only $\rhoalign = 0.594$ and survives up to $1.09\text{--}1.17\times$ past $2/\Sinf(H)$, while RMSProp exhibits an initialization-dependent $2\times$ stability band (genuine ``many edges'').
-Note that on a convex quadratic the iterates still converge toward the minimizer (or a bounded 2-cycle around it) whenever $\eta \Seff < 2$: ``trapping'' here is \emph{not} getting stuck in a bad loss minimum, but getting trapped on a suboptimal local peak of the \emph{curvature} objective $v^\top H v$, which alters the stability threshold and prevents EoS from flattening the true worst-case direction.
+On $d = 64$ static SK (25 seeds), SignGD-Scaled reaches only $\rhoalign = 0.594$ and survives $1.09\text{--}1.17\times$ past $2/\Sinf(H)$, while RMSProp exhibits an initialization-dependent $2\times$ stability band.
+Note that on a convex quadratic the weights still converge toward the minimizer (or a bounded oscillation around it) whenever $\eta \Seff < 2$: ``trapping'' here is \emph{not} getting stuck in a bad loss minimum, but locking onto a suboptimal local peak of the \emph{curvature} objective $v^\top H v$, which shifts the stability threshold and stops EoS from flattening the true worst-case direction.
 
-\paragraph{Validating the Max-Cut solver and PSD shift.}
-To eliminate approximation uncertainty, we benchmark our 20-restart Sign-PI + 1-bit flip solver and Delorme--Poljak dual SDP upper bound $\Ssdp(H) = \min_{\Tr(D)=0} d\,\lambda_{\max}(H + D)$ \citep{delorme1993laplacian} against \textbf{exact brute-force enumeration} ($2^{17} = 131{,}072$ states at $d = 18$).
-Figure~\ref{fig:val1_maxcut}A--C and Table~\ref{tab:maxcut} establish three facts:
-\begin{enumerate}
-  \item Sign-PI + 1-bit hits the exact brute-force optimum with \textbf{$0.0000\%$ error}, and the rigorous SDP gap is tight ($3.7\%$ static SK, $5.3\%$ changing 3-spin).
-  \item Increasing the PSD diagonal shift $\lambda_{\min} \in \{0.05, 0.50, 2.00\}$ raises the random-sign raw ratio from $0.538 \to 0.716$ while keeping raw $\rhobasin$ misleadingly flat near $0.81$. The shift-invariant excess ratio $\rhotilde$ exposes the true combinatorial trapping ($0.644 \to 0.518 \to 0.316$).
-  \item Even on the changing nonlinear 3-spin glass ($d = 18$, 15 seeds), SignGD-Unscaled traps at $\rholoc = 1.00$, raw $\rhobasin = 0.870$, and excess $\rhotilde = \mathbf{0.690}$ (range $0.41\text{--}0.90$), whereas reshaping the identical objective into a $3 \times 6$ matrix lets Muon escape to $\rhotilde = \mathbf{0.985}$.
-\end{enumerate}
+\paragraph{Exact Max-Cut verification and results.}
+We solve $\Sinf(H)$ using 20-restart Sign Power Iteration with 1-bit local flips and bracket it from above with the Delorme--Poljak dual SDP $\Ssdp(H) = \min_{\Tr(D)=0} d\,\lambda_{\max}(H + D)$ \citep{delorme1993laplacian}.
+At $d = 18$, benchmarking against exact brute-force enumeration ($2^{17} = 131{,}072$ states) confirms $0.000\%$ solver error and a tight SDP gap ($3.7\%$ static SK, $5.3\%$ changing 3-spin; Figure~\ref{fig:val1_maxcut}A--C, Table~\ref{tab:maxcut}).
+Varying the diagonal shift $\lambda_{\min} \in \{0.05, 0.50, 2.00\}$ confirms that excess capture $\rhotilde$ exposes trapping ($0.644 \to 0.316$) masked by raw $\rhobasin$ ($\approx 0.81$).
+On the changing nonlinear 3-spin glass ($d = 18$, 15 seeds), SignGD-Unscaled traps at $\rholoc = 1.00$, raw $\rhobasin = 0.870$, and excess $\rhotilde = \mathbf{0.690}$, whereas reshaping the identical loss into a $3 \times 6$ matrix lets Muon escape to $\rhotilde = \mathbf{0.985}$.
 
-\paragraph{Effect of dimension and momentum on SK lock-in.}
-At larger dimension ($p = 1{,}000$ pure SK), SignGD and Lion lock onto cuts reaching only $0.84$ of the best cut found (falling further to $0.82$ at $p = 3{,}200$).
-Adding \emph{mild} momentum ($\beta_1 \le 0.3$) slightly improves cut quality ($0.84 \to 0.90$), but larger momentum ($\beta_1 \ge 0.5$ on glassy SK; $\beta_1 = 0.9$ everywhere, including Adam with $\beta_1 = 0.9$ at $0.73$) hits a \textbf{momentum lock-in cliff}: complex rotating modes overtake clean period-2 reversals, so momentum stops acting as a Max-Cut solver altogether.
+\paragraph{Effect of dimension and momentum.}
+At higher dimension ($p = 1{,}000$ pure SK), SignGD locks onto cuts reaching only $0.84$ of the best cut found (falling to $0.82$ at $p = 3{,}200$).
+Adding \emph{mild} momentum ($\beta_1 \le 0.3$) slightly improves cut quality ($0.84 \to 0.90$), whereas larger momentum ($\beta_1 \ge 0.5$ on SK; $\beta_1 = 0.9$ everywhere, including Adam at $0.73$) disrupts clean alternating sign flips so the optimizer stops behaving like a Max-Cut solver.
 
 \begin{figure}[t]
   \centering
