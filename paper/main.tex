@@ -65,15 +65,17 @@ From Central Flows to Max-Cut}}
 
 \begin{abstract}
 \noindent
-Classical Edge of Stability (EoS) theory describes full-batch gradient descent oscillating along a single top Hessian eigenvector while its averaged trajectory follows a smooth Central Flow.
-Modern deep learning, however, relies on coordinate-wise ($\ell_\infty$: SignGD, RMSProp) and matrix-preconditioned (Shampoo, SOAP, Muon) optimizers.
-We study how EoS dynamics change across two axes---step geometry and second-moment memory $\beta_2 \in [0, 1]$ (where $\beta_2 \to 0$ recovers SignGD from RMSProp and exact-SVD Muon from one-sided Shampoo)---and uncover a clean structural tradeoff.
-At slow memory ($\beta_2 \to 1$), the preconditioner is nearly frozen over a two-step bounce, so local stability remains an ordinary linear eigenvalue problem governed by a smooth Central Flow.
-As memory is removed ($\beta_2 \to 0$), the preconditioner reacts instantaneously to each gradient, turning the worst-case EoS sharpness into an NP-hard Max-Cut problem.
-Using adversarial landscapes inspired by frustrated spin glasses, we show that discrete coordinate steps (SignGD) lock into suboptimal local Max-Cut peaks, whereas Muon escapes via smooth orthogonal rotations---explained by a first-order stability analysis showing that every suboptimal SignGD bounce is attracting while Muon's smooth polar derivative repels suboptimal saddles.
-On real neural networks, however, neither optimizer suffers spin-glass trapping: positive semidefinite Gauss--Newton curvature ($J^\top J$) keeps worst-case sharpness tractable, and genuine trapping re-emerges only when removing depth stabilization lets indefinite residual curvature dominate.
-Riding EoS also produces optimizer-specific implicit bias: RMSProp consistently flattens global sharpness, whereas unscaled Muon balances directional curvature against the gradient nuclear norm and can train in \emph{sharper} regions while still achieving $6\text{--}15\times$ speedups by equalizing curvature across singular modes.
-Finally, sweeping memory $\beta_2$ from $1$ to $0$ on real networks reveals an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where the preconditioner oscillates on the same timescale as the weights, breaking both frozen-metric Central Flows and memoryless two-cycle behavior; at the $\beta_2 = 0$ endpoint, averaging two consecutive polar steps recovers a clean reduced-order Central Flow for Muon on curved valleys, governed by the same polar derivative that drives Muon's escape from spin-glass traps.
+In deep learning optimization, full-batch gradient descent typically trains at the Edge of Stability (EoS): curvature along the top Hessian eigenvector rises to the stability limit, updates oscillate along that single direction, and their averaged trajectory follows a smooth Central Flow that flattens the loss landscape.
+Modern training, however, relies on coordinate-wise ($\ell_\infty$: SignGD, RMSProp) and matrix-preconditioned (Shampoo, SOAP, Muon) optimizers.
+We study how EoS dynamics change across two axes---step geometry and second-moment memory $\beta_2 \in [0, 1]$, where $\beta_2 \to 0$ recovers SignGD from RMSProp and exact-SVD Muon from one-sided Shampoo---and uncover a clean structural tradeoff.
+At slow memory ($\beta_2 \to 1$), the preconditioner barely changes from step to step, so stability remains an ordinary linear eigenvalue problem governed by a smooth Central Flow (for RMSProp and Shampoo).
+Removing memory ($\beta_2 \to 0$) makes the preconditioner react instantaneously to each gradient, turning worst-case EoS sharpness into an NP-hard Max-Cut problem.
+On adversarial landscapes inspired by frustrated spin glasses, discrete SignGD steps lock into suboptimal local Max-Cut peaks, whereas Muon escapes via smooth orthogonal rotations.
+A first-order stability analysis explains why: SignGD's flat sign map makes every suboptimal bounce attracting, while Muon's smooth polar update repels suboptimal saddles.
+On real neural networks, however, neither optimizer suffers spin-glass trapping: positive semidefinite Gauss--Newton curvature ($J^\top J$) keeps worst-case sharpness tractable, and trapping re-emerges only in an unnormalized deep network without LayerNorm or residual connections.
+Once real networks reach this non-Euclidean EoS, its implicit flatness bias diverges from GD: RMSProp consistently flattens global sharpness, whereas unscaled Muon can train in \emph{sharper} regions by balancing directional curvature against the gradient nuclear norm, still achieving $6\text{--}15\times$ speedups by equalizing curvature across singular modes.
+Finally, we derive a Central Flow for one-sided Shampoo; sweeping $\beta_2$ from $1$ to $0$ pinpoints analytically and empirically where this flow breaks down, exposing an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where the preconditioner oscillates on the same timescale as the weights---breaking both slow-memory Central Flows and the memoryless $\beta_2 = 0$ Max-Cut limit.
+Reaching the $\beta_2 = 0$ endpoint itself restores a clean reduced-order Central Flow for Muon on curved valleys, governed by the exact same polar derivative that explains Muon's escape from spin-glass traps.
 \end{abstract}
 
 % ==============================================================================
@@ -81,12 +83,18 @@ Finally, sweeping memory $\beta_2$ from $1$ to $0$ on real networks reveals an i
 \label{sec:intro}
 % ==============================================================================
 
-Classical Edge of Stability (EoS) theory explains full-batch gradient descent (GD) through a remarkably simple picture: during training, the top Hessian eigenvalue $\lambda_{\max}(H_t)$ rises (\emph{progressive sharpening}) until it hits $2/\eta$, after which weights oscillate along the single top eigenvector while their averaged trajectory obeys a smooth \emph{Central Flow} that pushes $\lambda_{\max}(H_t)$ downward \citep{cohen2021eos,damian2023selfstabilization,cohen2024centralflows}.
+Modern deep learning rarely trains with Euclidean gradient descent (GD).
+Practice first moved to coordinate-wise adaptive methods---RMSProp \citep{tieleman2012rmsprop}, Adam \citep{kingma2015adam}, AdamW \citep{loshchilov2019adamw}, and SignGD \citep{bernstein2018signsgd}---which rescale gradients elementwise in an $\ell_\infty$-like geometry.
+More recently, matrix-preconditioned and spectral-norm optimizers, including Shampoo \citep{gupta2018shampoo}, SOAP \citep{vyas2024soap}, and Muon \citep{jordan2024muon}, have delivered dramatic empirical speedups over AdamW on large neural networks; \citet{bernstein2024old} unified many of these algorithms as steepest descent under non-Euclidean layer norms.
 
-Modern neural network training rarely uses Euclidean GD.
-Adaptive methods such as RMSProp and Adam operate in coordinate-wise $\ell_\infty$-like geometry, while recent matrix-preconditioned optimizers---Shampoo \citep{gupta2018shampoo}, SOAP \citep{vyas2024soap}, and Muon \citep{jordan2024muon}---operate in spectral (operator-norm) geometry \citep{bernstein2024old}.
-Changing the optimizer's norm changes far more than a prefactor on the learning rate.
-It exposes a sharp structural tradeoff:
+Understanding why these optimizers behave so differently at large step sizes requires tracing how Edge of Stability (EoS) theory evolved alongside them.
+For full-batch Euclidean GD, \citet{cohen2021eos} showed that the top Hessian eigenvalue $\lambda_{\max}(H_t)$ rises during training (\emph{progressive sharpening}) until it reaches the stability threshold $2/\eta$, after which updates oscillate along the single top eigenvector while the loss continues to decrease.
+\citet{damian2023selfstabilization} explained this \emph{self-stabilization} via third-order curvature-gradient drift, showing that EoS oscillations implicitly push $\lambda_{\max}(H_t)$ downward (flatness bias).
+Extending empirical studies of adaptive EoS \citep{cohen2022adaptive}, \citet{cohen2024centralflows} unified these averaged trajectories into continuous-time \emph{Central Flows} for GD, momentum, RMSProp, and Adam.
+Very recently, \citet{islamov2026noneuclidean} generalized EoS to non-Euclidean steepest descent (including SignGD and momentum-free Muon) using geometry-aware directional sharpness, while \citet{zaika2026manyedges} proved that non-Euclidean norms can exhibit \emph{many edges of stability} rather than a single universal sharpness ceiling.
+
+Yet two core gaps remain in this picture: (i) what happens to worst-case non-Euclidean sharpness, flatness bias, and ``many edges'' when comparing adversarial landscapes against real neural networks, and (ii) how slow-memory matrix Central Flows ($\beta_2 \to 1$, such as Shampoo) connect to memoryless non-Euclidean EoS ($\beta_2 \to 0$, such as Muon and SignGD).
+Changing the optimizer's norm and second-moment memory changes far more than a learning-rate prefactor---it exposes a sharp structural tradeoff:
 \begin{quote}
 \emph{Matrix and coordinate-wise preconditioners equalize curvature across many directions at once---yielding dramatic multi-mode speedups---while creating a sharp split along the memory axis $\beta_2$: at slow memory ($\beta_2 \to 1$), Shampoo and RMSProp retain an ordinary linear eigenvalue threshold $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ and a smooth Central Flow; removing memory ($\beta_2 \to 0$) yields instant per-step normalization (Muon, SignGD) at the cost of turning worst-case sharpness into an NP-hard Max-Cut problem, with an irregular coupled-memory regime in between.}
 \end{quote}
@@ -105,7 +113,7 @@ This lets us probe three concrete questions:
 Using exact \texttt{float64} linear algebra, exact SVD polar factors for Muon (eliminating Newton--Schulz artifacts), and TF32-disabled full-batch neural network runs, we establish four main findings:
 \begin{itemize}
   \item \textbf{Disambiguating ``many edges'' and explaining $O(m)$ escape:} We show why diagonal PSD shifts inflate naive Max-Cut alignment ratios, certify spin-glass trapping using exact brute-force Max-Cut and a rigorous upper bound for a basis-free non-Abelian $O(4)^{10}$ spin glass, and prove via first-order transverse stability why discrete SignGD locks into suboptimal peaks while Muon's smooth polar derivative $\Dpolar$ repels suboptimal saddles.
-  \item \textbf{Gauss--Newton rescue vs.\ path-dependent lock-in on real networks:} Real networks avoid static spin-glass trapping even under random labels and extreme output rank because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; genuine trapping appears only when removing depth stabilization lets indefinite residual curvature explode, while smaller in-training SignGD gaps ($3\text{--}7\%$) arise from path-dependent ray locking rather than static Hessian glassiness.
+  \item \textbf{Gauss--Newton rescue vs.\ path-dependent lock-in on real networks:} Real networks avoid static spin-glass trapping even under random labels and extreme output rank because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; genuine trapping appears only in an unnormalized deep network without LayerNorm or residual connections (where indefinite residual curvature overwhelms $J^\top J$), while smaller in-training SignGD gaps ($3\text{--}7\%$) arise from path-dependent ray locking rather than static Hessian glassiness.
   \item \textbf{Optimizer-specific flatness bias vs.\ curvature equalization:} On 60k MNIST, RMSProp lowers every global sharpness metric ($-36\%$ to $-83\%$), whereas unscaled Muon locks to $97\%$ of $\Sop$ while raw $\Sop$ increases $3.2\times$ via nuclear-norm equilibrium. Empirical speedups ($6\text{--}15\times$) come from flattening the spread of curvatures seen by the optimizer ($\kappa_{10}(\tilde{H}) \to 1.2\text{--}2.2$) and equalizing singular-mode learning.
   \item \textbf{A three-regime $\beta_2$ phase diagram unified by $\Dpolar$:} Combining exact quadratic Shampoo cutoffs and damped critical boundaries $\beta_c(r, d)$ with nonlinear MNIST audits, we characterize an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where oscillations lose period-2 purity and breakdown collapses onto the relative preconditioner swing ($R^2 = 0.921$). At $\beta_2 = 0$, the exact same polar derivative $\Dpolar$ that governs Muon's spin-glass escape yields an exact Two-Phase Muon Central Flow on curved matrix valleys ($0.07\text{--}1.15\%$ error).
 \end{itemize}
@@ -125,7 +133,7 @@ Steepest descent under a norm $\|\cdot\|$ chooses a unit-ball direction $\Uhat_t
   \item \textbf{Spectral ball ($\|\cdot\|_\op \le 1$):} Unscaled Muon replaces a gradient matrix $G = U \Sigma V^\top$ with its orthogonal polar factor $\polar(G) = U V^\top = (G G^\top)^{-1/2} G$, setting all nonzero singular values to $1$. Unlike the $\ell_\infty$ cube, its extreme points form the continuous orthogonal/Stiefel manifold $O(m)$ (when $m = n$).
 \end{itemize}
 
-Adaptive preconditioners add exponential moving-average memory $\beta_2 \in [0, 1)$ with damping $\varepsilon > 0$:
+Adaptive preconditioners add exponential moving-average memory $\beta_2 \in [0, 1)$ with damping $\varepsilon > 0$ (here RMSProp serves as the zero-momentum core of Adam and AdamW, isolating the $\beta_2$ memory axis cleanly):
 \begin{align}
   \text{RMSProp:} &\quad v_t = \beta_2 v_{t-1} + (1 - \beta_2)\, g_t^{\odot 2}, \quad u_t = (v_t + \varepsilon)^{-1/2} \odot g_t, \label{eq:rmsprop}\\
   \text{One-Sided Shampoo:} &\quad V_t = \beta_2 V_{t-1} + (1 - \beta_2)\, G_t G_t^\top, \quad U_t = (V_t + \varepsilon I)^{-1/2} G_t. \label{eq:shampoo1s}
@@ -139,7 +147,7 @@ When $\beta_2 = 0$ and $\varepsilon \to 0^+$ (with full row-rank $G_t$), RMSProp
 
 \subsection{Generalized Sharpness and Tri-Alignment Metrics}
 For any update $W_{t+1} = W_t - \eta u_t$, a quadratic Taylor expansion yields $L(W_{t+1}) - L(W_t) \approx -\eta \langle g_t, u_t \rangle + \frac{\eta^2}{2} u_t^\top H_t u_t$.
-Loss descent reverses when $\eta \Seff(t) > 2$, defining the \emph{universal directional effective sharpness}:
+Loss descent reverses when $\eta \Seff(t) > 2$, defining the \emph{universal directional effective sharpness} \citep{islamov2026noneuclidean}:
 \begin{equation}
   \Seff(t) \;\coloneqq\; \frac{u_t^\top H_t u_t}{\langle g_t, u_t \rangle}.
   \label{eq:seff}
@@ -200,7 +208,7 @@ By contrast, Muon, Shampoo-1S/2S, SOAP, and Hyperball-Muon equalize per-mode upd
 \subsection{Disambiguating ``Many Edges of Stability''}
 \label{sec:many_edges}
 In Euclidean GD, power iteration converges to a single top eigenvector $v_1$, producing one razor-sharp stability cliff at $\eta = 2/\lambda_{\max}(H)$.
-When researchers observe that non-Euclidean optimizers such as SignGD and Muon have ``many edges of stability,'' two distinct phenomena are frequently conflated.
+When researchers observe that non-Euclidean optimizers such as SignGD and Muon have ``many edges of stability'' \citep{zaika2026manyedges}, two distinct phenomena are frequently conflated.
 Our experiments separate them and yield \emph{opposite} verdicts for Muon:
 
 \begin{enumerate}
@@ -413,7 +421,8 @@ In the slow-memory limit, fast weight oscillations $W_t = \bar{W}_t \pm \Delta_t
   \label{eq:shampoo_cf_gram}
 \end{equation}
 where $\Sigma$ is the oscillation covariance on critical modes of $2P - H$ \citep{cohen2024centralflows}.
-Unlike GD's scalar curvature penalty, Shampoo's Central Flow couples oscillation variance directly into a \emph{matrix metric} $B(\bar{V}) = (\bar{V} + \varepsilon I)^{-1/2}$ that dynamically rotates and equalizes row directions.
+Unlike GD's scalar curvature penalty, one-sided Shampoo's Central Flow couples oscillation variance directly into a \emph{matrix metric} $B(\bar{V}) = (\bar{V} + \varepsilon I)^{-1/2}$ that dynamically rotates and equalizes row directions.
+We focus our main derivation on one-sided Shampoo because its $\beta_2 \to 0$ limit recovers exact-SVD Muon cleanly; a two-sided Kronecker extension tracking both row and column Grams ($L_t, R_t$) follows the same structure and tracks small pooled $7 \times 7$ MNIST pilots accurately at $\beta_2 = 0.99$ ($7.2\%$ 16-step error), with full-resolution long-horizon two-sided flows left to future work.
 
 \subsection{Exact Toy-Model Instability, Critical \texorpdfstring{$\beta_c$}{beta\_c}, and Quadratic Cutoffs}
 \label{sec:willy_toy}
