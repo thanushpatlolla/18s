@@ -1,0 +1,211 @@
+{
+  "track": "val1_maxcut_and_muon_flow",
+  "elapsed_seconds": 80.67449569702148,
+  "part_a_maxcut_validation": {
+    "a1_static_sk_shift_audit": [
+      {
+        "lambda_min_shift": 0.05,
+        "Tr_H": 30.228937161826828,
+        "S_exact": 56.15618580533355,
+        "S_pi": 56.15618580533358,
+        "S_sdp": 58.28743937410179,
+        "pi_vs_exact_err": -5.061189434932135e-16,
+        "sdp_vs_exact_gap": 0.036564542749757394,
+        "random_sign_raw_ratio": 0.5383011101682723,
+        "signgd_raw_rho_basin_mean": 0.8354673047145116,
+        "signgd_raw_rho_basin_std": 0.08652471387071088,
+        "signgd_excess_rho_basin_mean": 0.6436363636363637,
+        "signgd_excess_rho_basin_std": 0.18740507238872933,
+        "signgd_excess_rho_basin_range": [
+          0.3454545454545454,
+          1.0000000000000004
+        ]
+      },
+      {
+        "lambda_min_shift": 0.5,
+        "Tr_H": 38.32893716182682,
+        "S_exact": 64.25618580533356,
+        "S_pi": 64.25618580533357,
+        "S_sdp": 66.38743937412347,
+        "pi_vs_exact_err": -2.211593255512287e-16,
+        "sdp_vs_exact_gap": 0.03210326514898896,
+        "random_sign_raw_ratio": 0.5965019037691675,
+        "signgd_raw_rho_basin_mean": 0.8053427366062167,
+        "signgd_raw_rho_basin_std": 0.10801663218917824,
+        "signgd_excess_rho_basin_mean": 0.5175757575757575,
+        "signgd_excess_rho_basin_std": 0.26770047541286107,
+        "signgd_excess_rho_basin_range": [
+          0.018181818181817695,
+          0.9636363636363635
+        ]
+      },
+      {
+        "lambda_min_shift": 2.0,
+        "Tr_H": 65.32893716182681,
+        "S_exact": 91.25618580533356,
+        "S_pi": 91.25618580533357,
+        "S_sdp": 93.38743937406974,
+        "pi_vs_exact_err": -1.5572483760735303e-16,
+        "sdp_vs_exact_gap": 0.022821629793266986,
+        "random_sign_raw_ratio": 0.7158850283441125,
+        "signgd_raw_rho_basin_mean": 0.8057686739225204,
+        "signgd_raw_rho_basin_std": 0.06590571241126716,
+        "signgd_excess_rho_basin_mean": 0.3163636363636363,
+        "signgd_excess_rho_basin_std": 0.23196845990604972,
+        "signgd_excess_rho_basin_range": [
+          -0.05454545454545471,
+          0.8909090909090911
+        ]
+      }
+    ],
+    "a2_changing_3spin_d18": {
+      "signgd_unscaled": {
+        "raw_rho_basin_mean": 0.8703958958735356,
+        "raw_rho_basin_std": 0.06181874717285083,
+        "excess_rho_basin_mean": 0.6904183208948981,
+        "excess_rho_basin_std": 0.1481029049305823,
+        "excess_rho_basin_range": [
+          0.4123127882056671,
+          0.9009763841525676
+        ],
+        "random_baseline_raw": 0.5813443554389839,
+        "pi_vs_exact_err_mean": 6.524443847468739e-05,
+        "sdp_vs_exact_gap_mean": 0.05341770871479308
+      },
+      "muon_unscaled": {
+        "raw_rho_basin_mean": 0.9926533417865347,
+        "raw_rho_basin_std": 0.027488655368005994,
+        "excess_rho_basin_mean": 0.9846868983694883,
+        "excess_rho_basin_std": 0.05729633260407994,
+        "excess_rho_basin_range": [
+          0.7703036522464392,
+          1.0
+        ],
+        "random_baseline_raw": 0.5248405908344214,
+        "pi_vs_exact_err_mean": 0.0,
+        "sdp_vs_exact_gap_mean": 0.0
+      }
+    },
+    "a3_spectral_maxcut_exact_m16": {
+      "m": 16,
+      "S_inf_exact": 23.939333426937687,
+      "S_op_exact_attained": 23.939333426937694,
+      "theorem_rel_diff": 2.9680974114365414e-16,
+      "max_500_random_orth": 2.21988265733801,
+      "S_sdp": 25.82287563403496,
+      "sdp_gap": 0.07294083872730023,
+      "random_sign_raw_ratio": 0.5634799092508919,
+      "muon_raw_rho_basin_mean": 0.8728730963783299,
+      "muon_raw_rho_basin_range": [
+        0.5864546508692664,
+        0.9770252583816261
+      ],
+      "muon_excess_rho_basin_mean": 0.7087719298245613,
+      "muon_excess_rho_basin_std": 0.20417314422422667,
+      "muon_excess_rho_basin_range": [
+        0.052631578947369355,
+        0.9473684210526322
+      ]
+    },
+    "a4_nonabelian_o4_block_sdp": {
+      "K": 10,
+      "r": 4,
+      "S_op_pi": 120.51992895996354,
+      "S_op_sdp_upper_bound": 123.60809971805998,
+      "S_op_sdp_gap": 0.024983563092874216,
+      "S_inf_pi": 479.2342843734313,
+      "S_inf_sdp_upper_bound": 513.5874207286608,
+      "S_inf_sdp_gap": 0.0668885859908532,
+      "muon_raw_vs_pi_mean": 0.9798293283714182,
+      "muon_raw_vs_sdp_mean": 0.9553497005258024,
+      "muon_excess_vs_sdp_mean": 0.8986619229012868,
+      "muon_excess_vs_sdp_range": [
+        0.8664839920355797,
+        0.9308539140080766
+      ],
+      "signgd_raw_vs_pi_mean": 0.8625047668798312,
+      "signgd_raw_vs_sdp_mean": 0.8048130426128689,
+      "signgd_excess_vs_sdp_mean": 0.5770328518883303,
+      "signgd_excess_vs_sdp_range": [
+        0.5262408829918823,
+        0.6460512823857222
+      ]
+    }
+  },
+  "part_b_muon_central_flow": {
+    "eta=0.04, beta1=0.0": {
+      "eta": 0.04,
+      "beta1": 0.0,
+      "steps": 300,
+      "momentum_amp_factor": 1.0,
+      "total_displacement": 5.402800409122719,
+      "ode_full_endpoint_rel_err": 0.0006650062726348051,
+      "ode_full_max_rel_err": 0.09172706181410376,
+      "ode_no_curv_drift_endpoint_rel_err": 0.003074462059851463,
+      "mean_shift_from_Xstar_discrete": 0.0009269745054294207,
+      "mean_shift_from_Xstar_ode_full": 0.0005434867764066493,
+      "mean_shift_from_Xstar_ode_nodrift": -0.0008818605364295055,
+      "median_Y_op_norm_over_half_eta": 1.0048276527826046
+    },
+    "eta=0.10, beta1=0.0": {
+      "eta": 0.1,
+      "beta1": 0.0,
+      "steps": 300,
+      "momentum_amp_factor": 1.0,
+      "total_displacement": 5.419566088109889,
+      "ode_full_endpoint_rel_err": 0.0033483989216805416,
+      "ode_full_max_rel_err": 0.1496403330193679,
+      "ode_no_curv_drift_endpoint_rel_err": 0.016601998394363573,
+      "mean_shift_from_Xstar_discrete": 0.006285635149482858,
+      "mean_shift_from_Xstar_ode_full": 0.007379534690960199,
+      "mean_shift_from_Xstar_ode_nodrift": -0.0001805352059833787,
+      "median_Y_op_norm_over_half_eta": 1.1258572012624841
+    },
+    "eta=0.20, beta1=0.0": {
+      "eta": 0.2,
+      "beta1": 0.0,
+      "steps": 300,
+      "momentum_amp_factor": 1.0,
+      "total_displacement": 5.469464841567401,
+      "ode_full_endpoint_rel_err": 0.011480739141511879,
+      "ode_full_max_rel_err": 0.23936656170656542,
+      "ode_no_curv_drift_endpoint_rel_err": 0.05326960408313812,
+      "mean_shift_from_Xstar_discrete": 0.020687754590504228,
+      "mean_shift_from_Xstar_ode_full": 0.02462197703882074,
+      "mean_shift_from_Xstar_ode_nodrift": -0.00013578032255641878,
+      "median_Y_op_norm_over_half_eta": 1.0003571541188816
+    },
+    "eta=0.06, beta1=0.5": {
+      "eta": 0.06,
+      "beta1": 0.5,
+      "steps": 160,
+      "momentum_amp_factor": 3.0,
+      "total_displacement": 5.408516296694179,
+      "ode_full_endpoint_rel_err": 0.0030514653575720776,
+      "ode_full_max_rel_err": 0.04585100315953807,
+      "ode_no_curv_drift_endpoint_rel_err": 0.007565931690590293,
+      "mean_shift_from_Xstar_discrete": 0.002789548722071119,
+      "mean_shift_from_Xstar_ode_full": 0.0027798025517205252,
+      "mean_shift_from_Xstar_ode_nodrift": -6.372171345669919e-05,
+      "median_Y_op_norm_over_half_eta": 1.1412679492492908
+    },
+    "eta=0.06, beta1=0.8": {
+      "eta": 0.06,
+      "beta1": 0.8,
+      "steps": 80,
+      "momentum_amp_factor": 9.000000000000002,
+      "total_displacement": 4.763114514733722,
+      "ode_full_endpoint_rel_err": 0.009978301206936038,
+      "ode_full_max_rel_err": 0.012000120995367004,
+      "ode_no_curv_drift_endpoint_rel_err": 0.01688628650095987,
+      "mean_shift_from_Xstar_discrete": -0.21291895846305098,
+      "mean_shift_from_Xstar_ode_full": -0.2024629049672933,
+      "mean_shift_from_Xstar_ode_nodrift": -0.20283896035254687,
+      "median_Y_op_norm_over_half_eta": 1.9652253674186362
+    }
+  },
+  "figures": [
+    "reports/figures/val1/fig1_maxcut_validation_and_block_sdp.png",
+    "reports/figures/val1/fig2_muon_central_flow_validation.png"
+  ]
+}
