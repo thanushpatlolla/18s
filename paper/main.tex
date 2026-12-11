@@ -65,16 +65,15 @@ From Central Flows to Max-Cut}}
 
 \begin{abstract}
 \noindent
-Replacing Euclidean gradient descent ($\ell_2$) with coordinate-wise ($\ell_\infty$: SignGD, RMSProp) or spectral-norm (Muon, Shampoo, SOAP) optimizers changes the Edge of Stability (EoS) along two distinct axes: \emph{step geometry} and \emph{second-moment memory} $\beta_2 \in [0, 1]$ (where $\beta_2 \to 0$ recovers SignGD from RMSProp and exact-SVD Muon from one-sided Shampoo).
-Crucially, these axes play opposite roles in dynamical tractability.
-When memory is slow ($\beta_2 \to 1$, e.g., Shampoo and RMSProp), the preconditioner $B(\bar{V})$ is effectively frozen over a fast two-step bounce, so local stability remains an \emph{ordinary linear eigenvalue problem} $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ governed by a smooth Central Flow.
-Only as memory is removed ($\beta_2 \to 0$) does the metric react instantaneously to each gradient $G_t$, turning the worst-case EoS sharpness into an NP-hard Max-Cut / spin-glass problem ($\Sinf$ for SignGD, $\Sop$ for Muon).
-This disambiguates two meanings of ``many edges of stability'' for Muon: Muon \emph{does} exhibit multi-mode and gradient-norm-indexed edges in practice, yet it \emph{avoids} combinatorial local-basin trapping ($\rhobasin < 1$).
-Using exact brute-force Max-Cut, a shift-invariant excess capture ratio $\rhotilde$, and a rigorous dual Block-SDP upper bound for a basis-free non-Abelian $O(4)^{10}$ synchronization spin glass, we show that Muon traps only when its singular axes are artificially locked ($\rhotilde = 0.71$), whereas continuous orthogonal rotations let Muon escape ($0.90$ excess vs.\ $0.58$ for discrete SignGD).
-On real neural networks (MNIST, CIFAR-10, and In-Context Learning Transformers), optimizers avoid combinatorial trapping altogether ($\hat{\rho}_{\mathrm{basin}} \approx 0.96\text{--}1.00$), even under random labels and $500\times$ rank inflation, because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; genuine trapping emerges only when removing depth stabilization lets indefinite residual curvature explode, breaking RMSProp ($0.77 \pm 0.19$) while Muon stays at $0.999$.
-Moreover, riding EoS yields optimizer-specific flatness bias: RMSProp lowers every global sharpness metric on 60k MNIST ($-36\%$ to $-83\%$), whereas unscaled Muon locks to $97\%$ of $\Sop$ while raw $\Sop$ climbs $3.2\times$ through nuclear-norm balance; matrix speedups ($6\text{--}15\times$) stem from collapsing preconditioned conditioning ($\kappa_{10} \to 1.2\text{--}2.2$) and equalizing singular-mode learning rather than lowering raw sharpness.
-Finally, tracing $\beta_2$ from $1 \to 0$, slow-memory Shampoo Central Flows ($0.031 < \beta_2 < 0.983$ on exact quadratics; exact damped boundary $\beta_c(r, d)$) break down on nonlinear MNIST due to $O(1)$ active-subspace Gram swings (collapsing across 36 $(\varepsilon, \eta, \beta_2)$ runs with $R^2 = 0.921$), broadband subharmonic beating at intermediate $\beta_2 \in [0.50, 0.88]$, and a $38.7\%$ opposite-phase floor.
-At the memoryless limit $\beta_2 = 0$, we derive an exact Two-Phase Muon Central Flow that captures implicit $\Dpolar$ preconditioning, $\mathcal{O}(\eta^2)$ flatness drift, and $(1+\beta_1)/(1-\beta_1)$ momentum amplification to $0.07\text{--}1.15\%$ error on curved matrix valleys.
+Classical Edge of Stability (EoS) theory describes full-batch gradient descent oscillating along a single top Hessian eigenvector while its averaged trajectory follows a smooth Central Flow.
+Modern deep learning, however, relies on coordinate-wise ($\ell_\infty$: SignGD, RMSProp) and matrix-preconditioned (Shampoo, SOAP, Muon) optimizers.
+We study how EoS dynamics change across two axes---step geometry and second-moment memory $\beta_2 \in [0, 1]$ (where $\beta_2 \to 0$ recovers SignGD from RMSProp and exact-SVD Muon from one-sided Shampoo)---and uncover a clean structural tradeoff.
+At slow memory ($\beta_2 \to 1$), the preconditioner is nearly frozen over a two-step bounce, so local stability remains an ordinary linear eigenvalue problem governed by a smooth Central Flow.
+As memory is removed ($\beta_2 \to 0$), the preconditioner reacts instantaneously to each gradient, turning the worst-case EoS sharpness into an NP-hard Max-Cut problem.
+Using adversarial landscapes inspired by frustrated spin glasses, we show that discrete coordinate steps (SignGD) lock into suboptimal local Max-Cut peaks, whereas Muon escapes via smooth orthogonal rotations---explained by a first-order stability analysis showing that every suboptimal SignGD bounce is attracting while Muon's smooth polar derivative repels suboptimal saddles.
+On real neural networks, however, neither optimizer suffers spin-glass trapping: positive semidefinite Gauss--Newton curvature ($J^\top J$) keeps worst-case sharpness tractable, and genuine trapping re-emerges only when removing depth stabilization lets indefinite residual curvature dominate.
+Riding EoS also produces optimizer-specific implicit bias: RMSProp consistently flattens global sharpness, whereas unscaled Muon balances directional curvature against the gradient nuclear norm and can train in \emph{sharper} regions while still achieving $6\text{--}15\times$ speedups by equalizing curvature across singular modes.
+Finally, sweeping memory $\beta_2$ from $1$ to $0$ on real networks reveals an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where the preconditioner oscillates on the same timescale as the weights, breaking both frozen-metric Central Flows and memoryless two-cycle behavior; at the $\beta_2 = 0$ endpoint, averaging two consecutive polar steps recovers a clean reduced-order Central Flow for Muon on curved valleys, governed by the same polar derivative that drives Muon's escape from spin-glass traps.
 \end{abstract}
 
 % ==============================================================================
@@ -89,7 +88,7 @@ Adaptive methods such as RMSProp and Adam operate in coordinate-wise $\ell_\inft
 Changing the optimizer's norm changes far more than a prefactor on the learning rate.
 It exposes a sharp structural tradeoff:
 \begin{quote}
-\emph{Matrix and coordinate-wise preconditioners equalize curvature across many directions at once---yielding dramatic multi-mode speedups---while creating a sharp split along the memory axis $\beta_2$: at slow memory ($\beta_2 \to 1$), Shampoo and RMSProp retain a locally linear eigenvalue threshold $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ and a smooth Central Flow; removing memory ($\beta_2 \to 0$) yields instant per-step normalization (Muon, SignGD) at the cost of turning worst-case sharpness into an NP-hard Max-Cut problem, with a broadband coupled-memory regime in between.}
+\emph{Matrix and coordinate-wise preconditioners equalize curvature across many directions at once---yielding dramatic multi-mode speedups---while creating a sharp split along the memory axis $\beta_2$: at slow memory ($\beta_2 \to 1$), Shampoo and RMSProp retain an ordinary linear eigenvalue threshold $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ and a smooth Central Flow; removing memory ($\beta_2 \to 0$) yields instant per-step normalization (Muon, SignGD) at the cost of turning worst-case sharpness into an NP-hard Max-Cut problem, with an irregular coupled-memory regime in between.}
 \end{quote}
 
 To study this tradeoff cleanly without confounding stochastic mini-batch noise or approximate matrix roots, we organize deterministic full-batch optimizers along two axes: \textbf{step geometry} ($\ell_2$ sphere vs.\ $\ell_\infty$ hypercube vs.\ spectral norm ball) and \textbf{second-moment memory} $\beta_2 \in [0, 1]$.
@@ -105,10 +104,10 @@ This lets us probe three concrete questions:
 \paragraph{Summary of contributions.}
 Using exact \texttt{float64} linear algebra, exact SVD polar factors for Muon (eliminating Newton--Schulz artifacts), and TF32-disabled full-batch neural network runs, we establish four main findings:
 \begin{itemize}
-  \item \textbf{Disambiguating ``many edges'' and certifying $O(m)$ escape:} We prove that PSD diagonal shifts artificially inflate raw Max-Cut alignment ratios, introduce a shift-invariant excess capture metric $\rhotilde$ verified against exact brute-force Max-Cut, and construct a rigorous dual Block-SDP upper bound for a basis-free non-Abelian $O(4)^{10}$ spin glass. Muon traps only under artificially locked singular axes ($\rhotilde = 0.71$), whereas smooth orthogonal rotations allow Muon to escape ($0.90$ excess vs.\ $0.58$ for discrete SignGD).
-  \item \textbf{Gauss--Newton rescue on real networks:} Real networks (CIFAR-10, MNIST, Transformers) avoid Max-Cut trapping ($\hat{\rho}_{\mathrm{basin}} \approx 0.96\text{--}1.00$) even under random labels and $500\times$ rank inflation because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; only breaking depth stabilization (an unnormalized Depth-8 chaotic MLP) lets indefinite residual curvature trap RMSProp ($0.77 \pm 0.19$) while Muon remains at $0.999$.
-  \item \textbf{Optimizer-specific flatness bias vs.\ spectral equalization:} On 60k MNIST, RMSProp genuinely flattens global sharpness ($-36\%$ to $-83\%$), whereas unscaled Muon locks to $97\%$ of $\Sop$ while raw $\Sop$ increases $3.2\times$ via nuclear-norm equilibrium. Empirical speedups ($6\text{--}15\times$) stem from collapsing preconditioned conditioning ($\kappa_{10} \to 1.2\text{--}2.2$) and equalizing singular-mode learning.
-  \item \textbf{A three-regime $\beta_2$ phase diagram and Two-Phase Muon Central Flow:} Combining exact quadratic Shampoo cutoffs and damped critical boundaries $\beta_c(r, d)$ with nonlinear MNIST audits, we identify a distinct broadband coupled-memory regime at $\beta_2 \in [0.50, 0.88]$ whose breakdown collapses onto the active-subspace Gram swing ($R^2 = 0.921$). At $\beta_2 = 0$, we derive and verify an exact Two-Phase Muon Central Flow on curved matrix valleys ($0.07\text{--}1.15\%$ error across $\eta$ and $\beta_1$).
+  \item \textbf{Disambiguating ``many edges'' and explaining $O(m)$ escape:} We show why diagonal PSD shifts inflate naive Max-Cut alignment ratios, certify spin-glass trapping using exact brute-force Max-Cut and a rigorous upper bound for a basis-free non-Abelian $O(4)^{10}$ spin glass, and prove via first-order transverse stability why discrete SignGD locks into suboptimal peaks while Muon's smooth polar derivative $\Dpolar$ repels suboptimal saddles.
+  \item \textbf{Gauss--Newton rescue vs.\ path-dependent lock-in on real networks:} Real networks avoid static spin-glass trapping even under random labels and extreme output rank because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; genuine trapping appears only when removing depth stabilization lets indefinite residual curvature explode, while smaller in-training SignGD gaps ($3\text{--}7\%$) arise from path-dependent ray locking rather than static Hessian glassiness.
+  \item \textbf{Optimizer-specific flatness bias vs.\ curvature equalization:} On 60k MNIST, RMSProp lowers every global sharpness metric ($-36\%$ to $-83\%$), whereas unscaled Muon locks to $97\%$ of $\Sop$ while raw $\Sop$ increases $3.2\times$ via nuclear-norm equilibrium. Empirical speedups ($6\text{--}15\times$) come from flattening the spread of curvatures seen by the optimizer ($\kappa_{10}(\tilde{H}) \to 1.2\text{--}2.2$) and equalizing singular-mode learning.
+  \item \textbf{A three-regime $\beta_2$ phase diagram unified by $\Dpolar$:} Combining exact quadratic Shampoo cutoffs and damped critical boundaries $\beta_c(r, d)$ with nonlinear MNIST audits, we characterize an intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$) where oscillations lose period-2 purity and breakdown collapses onto the relative preconditioner swing ($R^2 = 0.921$). At $\beta_2 = 0$, the exact same polar derivative $\Dpolar$ that governs Muon's spin-glass escape yields an exact Two-Phase Muon Central Flow on curved matrix valleys ($0.07\text{--}1.15\%$ error).
 \end{itemize}
 
 % ==============================================================================
@@ -239,6 +238,10 @@ Figure~\ref{fig:val1_maxcut}A--C and Table~\ref{tab:maxcut} establish three fact
   \item Even on the changing nonlinear 3-spin glass ($d = 18$, 15 seeds), SignGD-Unscaled traps at $\rholoc = 1.00$, raw $\rhobasin = 0.870$, and excess $\rhotilde = \mathbf{0.690}$ (range $0.41\text{--}0.90$), whereas reshaping the identical objective into a $3 \times 6$ matrix lets Muon escape to $\rhotilde = \mathbf{0.985}$.
 \end{enumerate}
 
+\paragraph{Effect of dimension and momentum on SK lock-in.}
+At larger dimension ($p = 1{,}000$ pure SK), SignGD and Lion lock onto cuts reaching only $0.84$ of the best cut found (falling further to $0.82$ at $p = 3{,}200$).
+Adding \emph{mild} momentum ($\beta_1 \le 0.3$) slightly improves cut quality ($0.84 \to 0.90$), but larger momentum ($\beta_1 \ge 0.5$ on glassy SK; $\beta_1 = 0.9$ everywhere, including Adam with $\beta_1 = 0.9$ at $0.73$) hits a \textbf{momentum lock-in cliff}: complex rotating modes overtake clean period-2 reversals, so momentum stops acting as a Max-Cut solver altogether.
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../reports/figures/val1/fig1_maxcut_validation_and_block_sdp.png}
@@ -284,6 +287,18 @@ For PSD $H$, $\max_{\|U_a\|_\op \le 1} \langle U, H[U]\rangle$ is attained at ex
 Evaluating~\eqref{eq:blocksdp} via smooth L-BFGS-B dual minimization certifies a razor-tight $2.50\%$ bracket ($\Sop^{\mathrm{PI}} = 120.52 \le \Ssdp^{\mathrm{blk}} = 123.61$).
 Against these rigorous SDP bounds (Table~\ref{tab:maxcut}, Figure~\ref{fig:val1_maxcut}B), discrete \textbf{SignGD}---restricted to the $2^{160}$ corners of $O(1)^{160}$---traps at $0.805$ raw / \textbf{$0.577$ excess}, whereas \textbf{Muon} optimizes over the continuous manifold $O(4)^{10}$ (a rank-$4$ Burer--Monteiro smooth SDP lift \citep{boumal2016nonconvex,bandeira2016lowrank}) and slides around combinatorial barriers to \textbf{$0.955$ raw / $0.899$ excess} ($0.994$ against multi-start PI on the full changing 3-body model).
 
+\paragraph{Why Muon escapes: first-order transverse stability of a period-2 ray.}
+Linearizing sideways perturbations $\rho \perp S$ around a period-2 fixed-point bounce ($W = a(S + \rho)$ with $S = \polar(H[S])$ and curvature $\kappa = \langle S, H[S] \rangle$) gives the exact one-step transverse update
+\begin{equation}
+  \rho^+ \;=\; \frac{I - \eta \kappa\, D H}{1 - \eta \kappa}\, \rho,
+  \qquad D = \Dpolar(H[S]).
+  \label{eq:transverse_ray}
+\end{equation}
+For SignGD, $\sgn(\cdot)$ is locally flat ($D = 0$), so sideways perturbations shrink by $1/(1 - \eta\kappa)$ \emph{whenever $\eta\kappa > 2$}: every suboptimal sign fixed point becomes an attracting trap at EoS!
+For exact-SVD Muon, $D = \Dpolar(H[S]) \succeq 0$ is nonzero, so a ray attracts sideways only if $\lambda_{\max}(DH) < 1$---which holds at strict second-order local maxima on $O(n)$ and repels suboptimal saddles.
+Across $294$ spiked matrix spin-glass runs ($c = 3$), exact-SVD Muon accordingly locks at a median of \textbf{$99.96\%$} of $\Sop$ (vs.\ $94\%$ for SignGD across $936$ runs, falling to $82\%$ at $p = 3{,}200$).
+Notably, this exact same polar derivative $\Dpolar(H[S])$ reappears in Section~\ref{sec:muon_cf} as the implicit preconditioner of the Muon Central Flow.
+
 \begin{table}[t]
   \centering
   \footnotesize
@@ -326,6 +341,11 @@ The proximate mechanism is the Gauss--Newton decomposition of a neural network H
 Because $J^\top J$ is a positive semidefinite sum of squares, it lacks the chaotic negative-edge frustration of a spin glass even under random labels or high output rank.
 Only when unnormalized chaotic depth lets the indefinite residual term $\sum_i r_i \nabla^2 f_i$ overwhelm $J^\top J$ does spin-glass frustration re-emerge---and even there, Muon's continuous $O(m)$ geometry resists trapping.
 
+\paragraph{Static non-glassiness vs.\ dynamical path-locking on real nets.}
+A dedicated audit across $11$ small neural architectures ($p = 115\text{--}690$, $317$ checkpoints) and $345$ toy-network runs confirms an important subtlety: on \emph{frozen} neural-network Hessians, the static Max-Cut gap is tiny (median $0.8\text{--}2.2\%$, compared to $16\text{--}22\%$ on SK), confirming that real neural Hessians are not statically glassy.
+Yet \emph{during training}, scaled SignGD still exhibits a $3\times$ larger gap (median $3.1\text{--}7.4\%$, up to $24\%$) because it freezes into a path-dependent period-2 ray lock while sharpness is moving---varying the warmup length alone shifts the gap by $6.6$ percentage points median (up to $34$ points), and the gap tracks sharp outlier count (partial Spearman $0.43$) rather than SK-style glassiness ($0.13$).
+Thus, modest empirical Max-Cut overshoots during SignGD training reflect \emph{dynamical path-locking}, not spin-glass ruggedness of $H$.
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../reports/figures/fu2/fig3_frustration_boundary.png}
@@ -360,14 +380,14 @@ Without weight decay or gradient-proportional scaling, Muon is neither aligned w
   \label{fig:mnist_flatness}
 \end{figure}
 
-\subsection{Speedup and Feature Learning Come from Preconditioned Spectral Equalization}
+\subsection{Speedup and Feature Learning Come from Equalizing Curvature Across Modes}
 \label{sec:speedup}
 If Muon does not even find lower raw sharpness than GD or RMSProp, why do Muon, Shampoo, and SOAP converge $6\text{--}15\times$ faster?
-Figure~\ref{fig:speedup} attributes early convergence speed across real neural tasks directly to the \textbf{preconditioned top-10 condition number} $\kappa_{10}(\tilde{H}_t) = \lambda_1(\tilde{H}_t)/\lambda_{10}(\tilde{H}_t)$ where $\tilde{H}_t = P_t^{-1/2} H_t P_t^{-1/2}$.
+Figure~\ref{fig:speedup} attributes early convergence speed across real neural tasks directly to the \textbf{spread of curvatures seen by the optimizer}---measured by the top-10 condition number $\kappa_{10}(\tilde{H}_t) = \lambda_1(\tilde{H}_t)/\lambda_{10}(\tilde{H}_t)$ of the preconditioned Hessian $\tilde{H}_t = P_t^{-1/2} H_t P_t^{-1/2}$.
 
 \begin{itemize}
   \item \textbf{ICL Transformer ($6\text{--}15\times$ speedup):} Reaching $10\%$ of initial loss takes $352$ steps for GD ($\kappa_{10} \approx 10\text{--}20$), compared to $60$ for Shampoo-2S ($5.9\times$), $53$ for Muon ($6.6\times$; $32$ with momentum), $46$ for Shampoo-1S ($7.7\times$), and $24$ for SOAP ($14.7\times$), where fast optimizers cluster tightly at $\kappa_{10} \in [1.2, 2.2]$ and effective rank $17.5\text{--}19.5 / 20$.
-  \item \textbf{Feature learning and architectural anisotropy (Appendix~\ref{app:mlp_cnn}):} Just as spectral equalization lifts all singular features in parallel on Deep Linear MF (Figure~\ref{fig:fig7}), on matched CIFAR-10 architectures ($N = 2048$, 3 seeds, tuned LRs; Figure~\ref{fig:app_mlp_cnn}) convolutional weight sharing creates $6.5\times$ worse raw conditioning for GD ($\kappa_{10} = 31.4$ on CNN vs.\ $4.8$ on MLP). Crushing CNN anisotropy ($\kappa_{10} \to 3.5$ for SOAP, $8.0$ for Muon) yields broader penultimate feature rank ($48\text{--}51$ vs.\ GD $35$), larger representation drift ($1 - \mathrm{CKA} = 0.79$ for Muon), and a $+5.9\%$ to $+9.3\%$ test-accuracy gain ($51.0\%$ SOAP, $47.6\%$ Muon vs.\ $41.7\%$ GD), whereas the already well-conditioned MLP sees minimal gain ($34\text{--}40\%$).
+  \item \textbf{Feature learning and architectural anisotropy (Appendix~\ref{app:mlp_cnn}):} Just as equalizing singular-mode speeds lifts all target features in parallel on Deep Linear MF (Figure~\ref{fig:fig7}), on matched CIFAR-10 architectures ($N = 2048$, 3 seeds, tuned LRs; Figure~\ref{fig:app_mlp_cnn}) convolutional weight sharing creates $6.5\times$ worse raw curvature spread for GD ($\kappa_{10} = 31.4$ on CNN vs.\ $4.8$ on MLP). Flattening CNN curvature spread ($\kappa_{10} \to 3.5$ for SOAP, $8.0$ for Muon) yields broader penultimate feature rank ($48\text{--}51$ vs.\ GD $35$), larger representation drift ($1 - \mathrm{CKA} = 0.79$ for Muon), and a $+5.9\%$ to $+9.3\%$ test-accuracy gain ($51.0\%$ SOAP, $47.6\%$ Muon vs.\ $41.7\%$ GD), whereas the already well-conditioned MLP sees minimal gain ($34\text{--}40\%$).
 \end{itemize}
 
 \begin{figure}[t]
@@ -437,16 +457,16 @@ Careful audits on full-batch 60k MNIST and Fashion-MNIST show an honest, more su
 \begin{enumerate}
   \item \textbf{Single-step accuracy vs.\ multi-step divergence:} On 1-layer tanh MNIST (12,730 params), predicting the 1-update gap between discrete Shampoo and the flow reaches \textbf{$0.21\%$ median relative error} once changing memory acceleration $\dot{B} g$ is included (vs.\ $45.15\%$ with curvature alone). Yet over 64 updates on a 2-layer linear MNIST quartic (399 starts), actual error drift is only $35.1\%$ of the checkpoint-extrapolated length and nearly orthogonal (median cosine $-0.075$); moreover, $108/108$ training-LR checkpoints start above the frozen edge. Thus \emph{no closed-form critical $\beta_2$ currently predicts long-horizon failure from a single MNIST checkpoint}.
   \item \textbf{Abrupt jumps and architecture dependence:} Even at $\beta_2 = 0.99$, matched-edge 32-step Shampoo forecasts achieve $1.2\%$ error on 1-layer width-16 tanh and $8.3\%$ on width-128 tanh, but degrade to \textbf{$68.1\%$} on 2-layer $64 \times 32$ SiLU (Figure~\ref{fig:willy_shampoo}, bottom). Furthermore, running Cohen et al.'s own RMSProp solver on strong-EoS MNIST checkpoints gives $94.5\%$ error due to abrupt catapult jumps (dropping to $5.5\%$ when halving $\eta$).
-  \item \textbf{Phase-sensitivity lower bound and Fr\'echet blow-up:} Because Central Flow averages over the 2-cycle, opposite-phase continuations from the same midpoint share one forecast. On late MNIST checkpoints, half their separation imposes an unavoidable error floor of \textbf{$38.7\%$ at $\beta_2 = 0.50$} (vs.\ $5.4\%$ at $\beta_2 = 0.99$). Attempting a first-order within-cycle Fr\'echet correction $B(\bar{V} \pm A) \approx B(\bar{V}) \pm DB(\bar{V})[A]$ improves Fashion-MNIST marginally at $\beta_2 = 0.99$ ($0.226 \to 0.224$) but blows up $17\times\text{--}33\times$ at $\beta_2 = 0.50$, where top-3 subspace capture collapses from $57\%$ to $0.22\%$.
+  \item \textbf{Irreducible phase-sensitivity error and Fr\'echet blow-up:} If two runs start from the exact same midpoint and memory on opposite sides of a two-step bounce, any midpoint-only Central Flow must predict the identical path for both---so half the separation between their two actual trajectories is an unavoidable error floor. On late MNIST checkpoints, this floor reaches \textbf{$38.7\%$ at $\beta_2 = 0.50$} (vs.\ $5.4\%$ at $\beta_2 = 0.99$). Attempting a first-order within-cycle Fr\'echet correction $B(\bar{V} \pm A) \approx B(\bar{V}) \pm DB(\bar{V})[A]$ improves Fashion-MNIST marginally at $\beta_2 = 0.99$ ($0.226 \to 0.224$) but blows up $17\times\text{--}33\times$ at $\beta_2 = 0.50$, where top-3 subspace capture collapses from $57\%$ to $0.22\%$.
 \end{enumerate}
 
 \paragraph{The intermediate coupled-memory regime ($\beta_2 \in [0.50, 0.88]$).}
 What physically happens between smooth Central Flow ($\beta_2 \to 1$) and memoryless Power Iteration ($\beta_2 \to 0$)?
-Sweeping 12 values of $\beta_2 \in [0, 0.99]$ on 60k MNIST and Fashion-MNIST (3 seeds) reveals a \textbf{genuinely distinct dynamical regime} rather than a monotone interpolation (Figure~\ref{fig:intermediate}):
+Sweeping 12 values of $\beta_2 \in [0, 0.99]$ on 60k MNIST and Fashion-MNIST (3 seeds) reveals a \textbf{genuinely distinct dynamical regime} rather than a smooth interpolation (Figure~\ref{fig:intermediate}):
 \begin{itemize}
-  \item \textbf{Non-monotonic FFT period-2 dip:} Both endpoints lock cleanly to period-2 oscillation ($\omega = \pi$): $93.9\%$ (MNIST) and $84.0\%$ (Fashion-MNIST) at $\beta_2 = 0.99$, rising to $100.0\%$ at $\beta_2 \to 0$. In the middle ($\beta_2 \in [0.50, 0.88]$), period-2 power plunges to \textbf{$65.7\%$} (MNIST) and \textbf{$29.2\%$} (Fashion-MNIST), lag-4 update cosine dips $+0.75 \to +0.18 \to +1.00$, and spectral entropy peaks ($0.65\text{--}0.78$).
-  \item \textbf{Physical intuition:} At $\beta_2 \to 1$, $V_t$ is quasi-frozen (timescale $\frac{\beta_2}{1-\beta_2} \gg 2$); at $\beta_2 \to 0$, $V_t$ reacts instantaneously. When $\beta_2 \in [0.50, 0.88]$, the EMA memory timescale ($\sim 1\text{--}7$ steps) matches the 2-step EoS oscillation period, producing delayed-feedback beating between weights and preconditioner! Remarkably, universal directional EoS ($\eta \Seff / 2 \approx 1$) holds across the entire sweep even while both frozen-$B$ Central Flow and memoryless Power Iteration fail in the middle.
-  \item \textbf{Universal dimensionless breakdown law ($R^2 = 0.921$):} Across 36 MNIST runs crossing $\varepsilon \in \{10^{-8}, 10^{-6}, 10^{-4}\}$, $\eta \in \{0.018, 0.036\}$, and $\beta_2$, naive nullspace scaling $\|A\|_\op / \lambda_{\min}(\bar{V} + \varepsilon I)$ fails ($R^2 = 0.235$). Instead, Fr\'echet breakdown collapses cleanly onto the \textbf{active-subspace relative Gram swing} $\|A\|_\F / \|\bar{V} + \varepsilon I\|_\F$ with \textbf{log-log $R^2 = 0.921$} (Figure~\ref{fig:intermediate}, right).
+  \item \textbf{Loss of clean two-step bouncing:} Both endpoints lock cleanly to back-and-forth period-2 oscillation ($\omega = \pi$): $93.9\%$ (MNIST) and $84.0\%$ (Fashion-MNIST) of oscillation power at $\beta_2 = 0.99$, rising to $100.0\%$ at $\beta_2 \to 0$. In the middle ($\beta_2 \in [0.50, 0.88]$), period-2 power plunges to \textbf{$65.7\%$} (MNIST) and \textbf{$29.2\%$} (Fashion-MNIST), lag-4 update cosine dips $+0.75 \to +0.18 \to +1.00$, and oscillation energy spreads into irregular multi-frequency motion (spectral entropy $0.65\text{--}0.78$).
+  \item \textbf{Physical intuition:} At $\beta_2 \to 1$, $V_t$ is quasi-frozen (timescale $\frac{\beta_2}{1-\beta_2} \gg 2$); at $\beta_2 \to 0$, $V_t$ reacts instantaneously. When $\beta_2 \in [0.50, 0.88]$, the EMA memory timescale ($\sim 1\text{--}7$ steps) matches the 2-step EoS oscillation period, so the preconditioner lags and beats against the weights! Remarkably, universal directional EoS ($\eta \Seff / 2 \approx 1$) holds across the entire sweep even while both frozen-$B$ Central Flow and memoryless Power Iteration fail in the middle.
+  \item \textbf{Universal dimensionless breakdown law ($R^2 = 0.921$):} Across 36 MNIST runs crossing $\varepsilon \in \{10^{-8}, 10^{-6}, 10^{-4}\}$, $\eta \in \{0.018, 0.036\}$, and $\beta_2$, naive nullspace scaling $\|A\|_\op / \lambda_{\min}(\bar{V} + \varepsilon I)$ fails ($R^2 = 0.235$). Instead, Fr\'echet breakdown collapses cleanly onto the \textbf{relative preconditioner swing inside the active directions}, $\|A\|_\F / \|\bar{V} + \varepsilon I\|_\F$, with \textbf{log-log $R^2 = 0.921$} (Figure~\ref{fig:intermediate}, right).
 \end{itemize}
 
 \begin{figure}[t]
@@ -461,11 +481,11 @@ Sweeping 12 values of $\beta_2 \in [0, 0.99]$ on 60k MNIST and Fashion-MNIST (3 
   \label{fig:intermediate}
 \end{figure}
 
-\subsection{An Exact Two-Phase Central Flow for the Muon Limit (\texorpdfstring{$\beta_2 = 0$}{beta\_2 = 0})}
+\subsection{Connecting Back to \texorpdfstring{$\Dpolar$}{Dpolar}: A Two-Phase Central Flow for the Muon Limit (\texorpdfstring{$\beta_2 = 0$}{beta\_2 = 0})}
 \label{sec:muon_cf}
-With $\beta_2 = 0$, second-moment timescale averaging vanishes---so one might expect no Central Flow to exist for Muon at all.
+With $\beta_2 = 0$, second-moment memory averaging vanishes---so one might expect no Central Flow to exist for Muon at all.
 Indeed, on unstructured multi-frequency neural trajectories, two-step averaging is fragile.
-However, whenever a matrix landscape separates into a fast 2-cycle oscillating subspace and a slow valley subspace, averaging over \emph{just two consecutive steps} yields an exact, zero-parameter reduced-order ODE.
+Yet the exact same polar derivative $\Dpolar(H[\Uhat])$ that explained Muon's escape from spin-glass traps in~\eqref{eq:transverse_ray} also governs Muon's slow drift whenever a landscape separates into a fast 2-cycle subspace and a slow valley subspace: averaging over \emph{just two consecutive steps} yields an exact, zero-parameter reduced-order ODE.
 
 \begin{proposition}[Two-Phase Muon Central Flow]
 \label{prop:muon_cf}
