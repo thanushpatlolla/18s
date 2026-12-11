@@ -8,6 +8,7 @@ Full-batch deterministic experimental framework investigating **Edge of Stabilit
 
 The complete Distill-style narrative report — with **all 34 high-DPI figures base64-embedded** into a single self-contained HTML file — lives at:
 
+- **Conference Paper Draft (PDF & LaTeX):** [`paper/main.pdf`](paper/main.pdf) ([Direct Download](https://github.com/thanushpatlolla/18s/raw/refs/heads/main/paper/main.pdf)) · [`paper/main.tex`](paper/main.tex) · [`paper/refs.bib`](paper/refs.bib)
 - **Primary Report:** [`reports/index.html`](reports/index.html) (also linked via root [`index.html`](index.html))
 - **Presentation Slides (14-Slide Deck):** [`slides/deck.pdf`](slides/deck.pdf) (compiled 16:9 PDF, ready to open/present anywhere) · [`slides/index.html`](slides/index.html) (editable interactive source with presenter notes `N`, overview grid `G`, and click-to-zoom) · [`slides/narrative.md`](slides/narrative.md) (slide-by-slide story & editing guide for teammates). **Slides 11 & 12 are clearly marked (`WILLIAM'S EDITABLE SECTION`)** for William or his AI agent to edit directly.
 - [When does one-sided Shampoo diverge from its central-flow forecast on a quadratic?](reports/shampoo-training/quadratic-flow-cutoff/) Derivation, learning curves, code, and every measured midpoint error.
@@ -23,6 +24,7 @@ git clone git@github.com:thanushpatlolla/18s.git
 cd 18s
 
 # Option 1: Open directly (works offline!)
+open paper/main.pdf              # Conference-style LaTeX paper PDF (macOS)
 open slides/deck.pdf             # Compiled 16:9 PDF presentation (macOS)
 open slides/index.html           # Interactive slides with speaker notes (macOS)
 open reports/index.html          # Full 34-figure Distill report (macOS)
