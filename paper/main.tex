@@ -51,8 +51,8 @@
 \newcommand{\rhotilde}{\tilde{\rho}_{\mathrm{basin}}}
 \newcommand{\Dpolar}{D\polar}
 
-\title{\textbf{Geometry, Memory, and the Edge of Stability:\\
-From Max-Cut Spin Glasses to Matrix Central Flows}}
+\title{\textbf{Edge of Stability for Matrix-Preconditioned and Non-Euclidean Optimizers:\\
+From Central Flows to Max-Cut}}
 
 \author{
   Thanush Patlolla \qquad William \qquad MIT 18.S995 Project Report
@@ -64,14 +64,15 @@ From Max-Cut Spin Glasses to Matrix Central Flows}}
 
 \begin{abstract}
 \noindent
-Replacing Euclidean gradient descent ($\ell_2$) with coordinate-wise ($\ell_\infty$: SignGD, RMSProp) or spectral-norm (Muon, Shampoo, SOAP) optimizers introduces a fundamental tradeoff between \emph{spectral conditioning} and \emph{dynamical tractability}.
-We organize modern full-batch optimizers along two axes---step geometry and second-moment memory $\beta_2 \in [0, 1]$ (where $\beta_2 \to 0$ recovers SignGD from RMSProp and exact-SVD Muon from one-sided Shampoo)---and analyze how the Edge of Stability (EoS) changes across both axes.
-First, non-Euclidean step norms turn the worst-case EoS sharpness into an NP-hard Max-Cut / spin-glass problem ($\Sinf$ for $\ell_\infty$, $\Sop$ for spectral norm).
-This disambiguates two distinct meanings of ``many edges of stability'' for Muon: Muon \emph{does} exhibit multi-mode and gradient-norm-indexed edges in practice, yet it \emph{avoids} combinatorial local-basin trapping ($\rhobasin < 1$).
+Replacing Euclidean gradient descent ($\ell_2$) with coordinate-wise ($\ell_\infty$: SignGD, RMSProp) or spectral-norm (Muon, Shampoo, SOAP) optimizers changes the Edge of Stability (EoS) along two distinct axes: \emph{step geometry} and \emph{second-moment memory} $\beta_2 \in [0, 1]$ (where $\beta_2 \to 0$ recovers SignGD from RMSProp and exact-SVD Muon from one-sided Shampoo).
+Crucially, these axes play opposite roles in dynamical tractability.
+When memory is slow ($\beta_2 \to 1$, e.g., Shampoo and RMSProp), the preconditioner $B(\bar{V})$ is effectively frozen over a fast two-step bounce, so local stability remains an \emph{ordinary linear eigenvalue problem} $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ governed by a smooth Central Flow.
+Only as memory is removed ($\beta_2 \to 0$) does the metric react instantaneously to each gradient $G_t$, turning the worst-case EoS sharpness into an NP-hard Max-Cut / spin-glass problem ($\Sinf$ for SignGD, $\Sop$ for Muon).
+This disambiguates two meanings of ``many edges of stability'' for Muon: Muon \emph{does} exhibit multi-mode and gradient-norm-indexed edges in practice, yet it \emph{avoids} combinatorial local-basin trapping ($\rhobasin < 1$).
 Using exact brute-force Max-Cut, a shift-invariant excess capture ratio $\rhotilde$, and a rigorous dual Block-SDP upper bound for a basis-free non-Abelian $O(4)^{10}$ synchronization spin glass, we show that Muon traps only when its singular axes are artificially locked ($\rhotilde = 0.71$), whereas continuous orthogonal rotations let Muon escape ($0.90$ excess vs.\ $0.58$ for discrete SignGD).
-Second, on real neural networks (MNIST, CIFAR-10, and In-Context Learning Transformers), optimizers avoid combinatorial trapping altogether ($\hat{\rho}_{\mathrm{basin}} \approx 0.96\text{--}1.00$), even under random labels and $500\times$ rank inflation, because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; genuine trapping emerges only when removing depth stabilization lets indefinite residual curvature explode, breaking RMSProp ($0.77 \pm 0.19$) while Muon still escapes ($0.999$).
-Third, riding EoS produces optimizer-specific flatness bias: RMSProp lowers every global sharpness metric on 60k MNIST ($-36\%$ to $-83\%$), whereas unscaled Muon locks to $97\%$ of $\Sop$ while raw $\Sop$ climbs $3.2\times$ through gradient nuclear-norm balance; matrix speedups ($6\text{--}15\times$) come from collapsing preconditioned conditioning ($\kappa_{10} \to 1.2\text{--}2.2$) and equalizing singular-mode learning rather than lowering raw sharpness.
-Finally, across the memory axis $\beta_2$, slow-memory Shampoo Central Flows ($0.031 < \beta_2 < 0.983$ on exact quadratics; exact damped boundary $\beta_c(r, d)$) break down on nonlinear MNIST due to $O(1)$ active-subspace Gram swings (collapsing across 36 $(\varepsilon, \eta, \beta_2)$ runs with $R^2 = 0.921$), broadband subharmonic beating at intermediate $\beta_2 \in [0.50, 0.88]$, and a $38.7\%$ opposite-phase floor.
+On real neural networks (MNIST, CIFAR-10, and In-Context Learning Transformers), optimizers avoid combinatorial trapping altogether ($\hat{\rho}_{\mathrm{basin}} \approx 0.96\text{--}1.00$), even under random labels and $500\times$ rank inflation, because positive semidefinite Gauss--Newton curvature ($J^\top J$) dominates; genuine trapping emerges only when removing depth stabilization lets indefinite residual curvature explode, breaking RMSProp ($0.77 \pm 0.19$) while Muon stays at $0.999$.
+Moreover, riding EoS yields optimizer-specific flatness bias: RMSProp lowers every global sharpness metric on 60k MNIST ($-36\%$ to $-83\%$), whereas unscaled Muon locks to $97\%$ of $\Sop$ while raw $\Sop$ climbs $3.2\times$ through nuclear-norm balance; matrix speedups ($6\text{--}15\times$) stem from collapsing preconditioned conditioning ($\kappa_{10} \to 1.2\text{--}2.2$) and equalizing singular-mode learning rather than lowering raw sharpness.
+Finally, tracing $\beta_2$ from $1 \to 0$, slow-memory Shampoo Central Flows ($0.031 < \beta_2 < 0.983$ on exact quadratics; exact damped boundary $\beta_c(r, d)$) break down on nonlinear MNIST due to $O(1)$ active-subspace Gram swings (collapsing across 36 $(\varepsilon, \eta, \beta_2)$ runs with $R^2 = 0.921$), broadband subharmonic beating at intermediate $\beta_2 \in [0.50, 0.88]$, and a $38.7\%$ opposite-phase floor.
 At the memoryless limit $\beta_2 = 0$, we derive an exact Two-Phase Muon Central Flow that captures implicit $\Dpolar$ preconditioning, $\mathcal{O}(\eta^2)$ flatness drift, and $(1+\beta_1)/(1-\beta_1)$ momentum amplification to $0.07\text{--}1.15\%$ error on curved matrix valleys.
 \end{abstract}
 
@@ -87,7 +88,7 @@ Adaptive methods such as RMSProp and Adam operate in coordinate-wise $\ell_\inft
 Changing the optimizer's norm changes far more than a prefactor on the learning rate.
 It exposes a sharp structural tradeoff:
 \begin{quote}
-\emph{Leaving the $\ell_2$ sphere equalizes curvature across many directions at once---yielding dramatic multi-mode speedups---but replaces an easy single-eigenvalue stability threshold with an NP-hard Max-Cut sharpness problem and breaks slow-memory Central Flow averaging as preconditioner memory decreases.}
+\emph{Matrix and coordinate-wise preconditioners equalize curvature across many directions at once---yielding dramatic multi-mode speedups---while creating a sharp split along the memory axis $\beta_2$: at slow memory ($\beta_2 \to 1$), Shampoo and RMSProp retain a locally linear eigenvalue threshold $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ and a smooth Central Flow; removing memory ($\beta_2 \to 0$) yields instant per-step normalization (Muon, SignGD) at the cost of turning worst-case sharpness into an NP-hard Max-Cut problem, with a broadband coupled-memory regime in between.}
 \end{quote}
 
 To study this tradeoff cleanly without confounding stochastic mini-batch noise or approximate matrix roots, we organize deterministic full-batch optimizers along two axes: \textbf{step geometry} ($\ell_2$ sphere vs.\ $\ell_\infty$ hypercube vs.\ spectral norm ball) and \textbf{second-moment memory} $\beta_2 \in [0, 1]$.
@@ -381,8 +382,11 @@ Figure~\ref{fig:speedup} attributes early convergence speed across real neural t
 % ==============================================================================
 
 We now move along the second axis---second-moment memory $\beta_2$---connecting smooth slow-memory Central Flows ($\beta_2 \to 1$) to discrete memoryless Max-Cut / Power Iteration ($\beta_2 \to 0$).
-What does a matrix Central Flow actually tell us?
-In the slow-memory limit, fast weight oscillations $W_t = \bar{W}_t \pm \Delta_t$ generate gradients $G_\pm = \bar{G} \pm Q$ whose alternating part cancels in the mean gradient but \emph{persists quadratically} inside the row second-moment state:
+Why does Shampoo still admit a working Central Flow when $\beta_2 \approx 1$, even though it is a matrix-preconditioned optimizer?
+Because the row second-moment state $V_t = \beta_2 V_{t-1} + (1-\beta_2) G_t G_t^\top$ evolves on a slow timescale ($\tau \approx \frac{\beta_2}{1-\beta_2} = 99$ steps at $\beta_2 = 0.99$), the metric $B(\bar{V}) = (\bar{V} + \varepsilon I)^{-1/2}$ is \emph{effectively frozen} over a fast two-step oscillation.
+Under a frozen linear SPD metric $B$, local stability is \textbf{not} NP-hard Max-Cut: it is simply an \emph{ordinary linear eigenvalue problem} for the preconditioned Hessian $B^{1/2} H B^{1/2}$, with stability edge $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$.
+Only when memory is reduced toward $\beta_2 \to 0$ does $B(G_t G_t^\top) = (G_t G_t^\top)^{-1/2}$ react instantaneously to $G_t$ on every step, collapsing the linear eigenvalue threshold into nonlinear Spectral Max-Cut~\eqref{eq:sworst}.
+In the slow-memory limit, fast weight oscillations $W_t = \bar{W}_t \pm \Delta_t$ generate gradients $G_\pm = \bar{G} \pm Q$ whose alternating part cancels in the mean gradient but \emph{persists quadratically} inside the slow matrix state:
 \begin{equation}
   \langle G G^\top \rangle \;=\; \bar{G}\bar{G}^\top + \Tr_{\mathrm{cols}}(H \Sigma H^\top),
   \label{eq:shampoo_cf_gram}
@@ -500,7 +504,8 @@ We emphasize its scope honestly: Proposition~\ref{prop:muon_cf} requires a clean
 % ==============================================================================
 
 Table~\ref{tab:synthesis} synthesizes our two-axis picture across step geometry and second-moment memory.
-Returning to our opening tradeoff: moving from Euclidean GD to coordinate-wise and spectral preconditioners buys $6\text{--}15\times$ multi-mode convergence speed by equalizing preconditioned curvature ($\kappa_{10} \to 1.2\text{--}2.2$), at the formal cost of turning worst-case sharpness into NP-hard Max-Cut and introducing a chaotic coupled-memory regime whenever preconditioner memory matches the 2-step EoS bounce ($\beta_2 \in [0.50, 0.88]$).
+Returning to our opening tradeoff: moving from Euclidean GD to coordinate-wise and spectral preconditioners buys $6\text{--}15\times$ multi-mode convergence speed by equalizing preconditioned curvature ($\kappa_{10} \to 1.2\text{--}2.2$).
+Along the memory axis $\beta_2$, slow-memory Shampoo ($\beta_2 \to 1$) preserves an ordinary linear-metric eigenvalue threshold $\lambda_{\max}(B^{1/2} H B^{1/2}) = 2/\eta$ and a smooth Central Flow, whereas removing memory ($\beta_2 \to 0$) replaces that linear metric with an instantaneous nonlinear Max-Cut sharpness problem, separated by a chaotic coupled-memory regime whenever preconditioner memory matches the 2-step EoS bounce ($\beta_2 \in [0.50, 0.88]$).
 In practice, neural networks sit in a favorable corner of this tradeoff: PSD Gauss--Newton structure ($J^\top J$) keeps worst-case sharpness tractable for normalized architectures, and Muon's continuous $O(m)$ manifold escapes discrete combinatorial barriers even when genuine matrix frustration is present.
 
 \begin{table}[t]
