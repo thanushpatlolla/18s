@@ -49,7 +49,17 @@ Eventually equality must occur, which forces $s_t=-s_{t-1}$ and
 $w_{t+1}=w_{t-1}$. This argument gives no useful bound on settling time
 and makes no optimality claim. It applies after the last change of step size.
 
+If $\mathrm{sign}(0)=0$, the same bounded-lattice argument gives eventual
+period at most two. On the plateau every currently nonzero sign must be
+the opposite of the previous one. Thus supports can only shrink. Once the
+support stops changing all signs reverse, including the trivial stationary
+case. The experiments below require full signs.
+
 ### An exact selection rule on one edge
+
+The rotated-coordinate step below is also derived for a rescaled two-mode
+quadratic in [Ma et al., Lemma 14](https://arxiv.org/pdf/2601.13474#page=33).
+Here we use it to decide which cut is reached.
 
 For one edge of weight $b>0$ with Laplacian plus $\delta I$, put
 $x=(w_1+w_2)/2$ and $y=(w_1-w_2)/2$. The gradients are
@@ -139,16 +149,44 @@ It is a diagnostic for memory of the start, with no demonstrated solver gain.
 
 [All 18-spin metrics](summary.csv) · [Smaller step, 0.01, seeds 300–339 and 64 starts](small_step.csv)
 
-## What to test next
+## Related dynamics
 
-1. Compare integer-valued and fractional schedules matched in total length
-   and squared length. The jitter test changes both the lattice and the
-   transient gradients, so it cannot isolate why quality fell.
-2. Repeat the perturbation scan at real training checkpoints. Measure
-   overlap, midpoint curvature and training loss separately. The synthetic
-   teacher experiment supplies a known center and an artificial ridge.
-3. Compare against gradient-norm-scaled SignGD and mild momentum. The
-   fixed-step proof does not cover either variant.
+[Islamov et al., Eq. 14](https://arxiv.org/pdf/2603.05002#page=7) connect
+worst-case box curvature to Ising energy. Their adjacent Eq. 13 multiplies
+the step by the gradient one-norm. That scaling changes the lattice.
+[Erba et al., Eq. 5](https://arxiv.org/pdf/2405.04267#page=7) study
+synchronous binary spin updates. With the threshold set to the total
+diagonal, their greedy fixed-point test agrees with the centered-cycle sign
+test here. The translated continuous iterates can have nonzero midpoints.
+We make no claim of priority.
+
+## Follow-up results
+
+- [When can we predict the selected cut?](theory/) For sufficiently large
+  diagonals the cycle equations reduce to two interacting groups of spins.
+  On paired uniform starts we derive different leading powers for excess
+  energy and loss of overlap. The coefficient can fail for other starts.
+- [Can a cycle be repaired?](schedules/) Swapping coordinates between
+  endpoints guarantees eventual one-flip optimality under the quadratic
+  assumptions. With the same matrix-vector budget, greedy restarts won
+  at 128 and 512 spins. Integer and fractional step schedules matched in
+  their first two moments also differed markedly.
+- [Can a simple landscape mimic this effect?](theory/spike.md) A single
+  unfrustrated rank-one spike produces a dip in absolute overlap.
+- [What happens on MNIST and CIFAR-10?](neural/) With no extra penalty
+  the late checkpoints show little signed-step advantage. Adding a strong
+  penalty pins the period-two movement near the checkpoint. The one-step
+  perturbation flips its orientation. We compare full Hessian forecasts
+  and approximations with 1 through 64 modes.
+
+[![Response to a checkpoint penalty](neural/checkpoints.png)](neural/)
+
+The SK, rank-one and neural studies use different scales. In the SK
+theory, λ is the total diagonal. In the schedule experiments the shift
+is the minimum eigenvalue after shifting. In the neural scans the penalty
+is reported relative to the estimated operator norm of the loss Hessian.
+Matrix seeds 12000–12031 overlap between the SK theory and swap studies.
+Those results should not be pooled as independent experiments.
 
 ## Reproduce
 
