@@ -90,3 +90,37 @@ def test_greedy_control_and_summary():
     end = swap.greedy(off, s)
     assert (end * (end @ off) >= -1e-10).all()
     assert ((end * (end @ off)).sum(1) >= (s * (s @ off)).sum(1) - 1e-10).all()
+
+
+def test_budget_accounting():
+    from experiments.spin_selection.schedules import budget
+
+    off = np.array([[0., -1.], [-1., 0.]])
+    start = np.ones((3, 2))
+    score, cost = budget.polish(off, start, np.array([2, 5, 6]), fee=4)
+    np.testing.assert_array_equal(score, [-2., -2., 2.])
+    np.testing.assert_array_equal(cost, [2, 2, 6])
+    # A fresh start must fund both the trajectory and a new field.
+    h = off + 2*np.eye(2)
+    best, count = budget.restart(h, off, start, np.array([3, 3, 3]), np.array([3, 4, 5]),
+                                 1., np.random.default_rng(8), fee=1)
+    np.testing.assert_array_equal(count, [0, 1, 1])
+    np.testing.assert_array_equal(best, [-np.inf, -2., 2.])
+
+
+def test_budget_control_matches_original_before_restarts():
+    from experiments.spin_selection.schedules import budget
+
+    h = next(matrices(12, 18))[1] + .05*np.eye(18)
+    off = h - np.diag(h.diagonal())
+    start = np.random.default_rng(12).normal(size=(36, 18))
+    first, _, calls, _, _ = swap.settle(h, start, .4)
+    reference, ref_calls = budget.cycles(h, start, .4)
+    np.testing.assert_array_equal(first, reference)
+    np.testing.assert_array_equal(calls, ref_calls)
+    score, cost = budget.polish(off, first, np.full(36, 1000), 1)
+    direct = swap.greedy(off, first)
+    np.testing.assert_allclose(score, (direct * (direct @ off)).sum(1), atol=1e-10)
+    assert (cost >= 18).all()
+    rows = list(budget.run(dims=(10,), n=4, seeds=3))
+    assert all(r["mean"] <= 1 + 1e-10 for r in rows if r["metric"] in ("swap", "greedy"))

@@ -37,6 +37,21 @@ At 18 spins the denominator is the exact maximum excess. Larger sizes use excess
 
 [Swap results](swap.csv) · [Gaussian control](gaussian.csv)
 
+## Does the swap advantage survive an equal budget?
+
+**No clear advantage at 18 spins. Greedy restarts win at 128 and 512 spins.** On fresh SK seeds 14000–14047, 16 paired starts per matrix, give the control each swap run's actual number of dense gradient calls. The two arms share the first cycle. The control greedily improves that cut and uses remaining budget on independent SignGD starts with the same postprocessing, retaining its best score. The table uses 5,000 paired whole-matrix resamples and the same score units as above.
+
+| Spins | Shift | Mean budget | Mean cuts tried | Swaps | Best greedy | Swaps minus best greedy [95% interval] |
+|---|---:|---:|---:|---:|---:|---:|
+| 18 | 0.05 | 24.0 | 1.08 | .9327 | .9340 | −.0013 [−.0057, .0030] |
+| 18 | 2 | 26.6 | 1.12 | .9275 | .9278 | −.0004 [−.0043, .0035] |
+| 128 | 0.05 | 101.7 | 2.96 | 1.3301 | 1.3732 | −.0431 [−.0479, −.0384] |
+| 128 | 2 | 114.1 | 4.42 | 1.3210 | 1.3814 | −.0604 [−.0666, −.0544] |
+| 512 | 0.05 | 389.0 | 7.70 | 1.3674 | 1.4084 | −.0411 [−.0440, −.0384] |
+| 512 | 2 | 450.5 | 14.34 | 1.3547 | 1.4136 | −.0588 [−.0621, −.0556] |
+
+Charge every gradient and every fresh greedy field one full matrix-vector product. Incremental field updates cost $1/d$ each, approximating dense arithmetic. The two methods share an already optimal first cycle if no swap was needed. Otherwise the control stops before an unaffordable flip, or discards the final restart if its cycle and field do not fit. No budget transfers across starts. Charging $4/d$ per flip leaves all six conclusions intact. This proxy omits vector scans, branching and hardware effects. It measures the opportunity cost of swaps with explicit matrix access, not wall time or a black-box gradient oracle. [Budget data](budget.csv)
+
 ## Does matching step lengths explain the earlier schedule effect?
 
 Change only the first 24 steps. Compare six copies of each of the following four multipliers, sorted in either direction or shuffled by the same random permutation of ranks per matrix.
@@ -72,5 +87,6 @@ export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
 python -m experiments.spin_selection.schedules.matched
 python -m experiments.spin_selection.schedules.swap
 python -m experiments.spin_selection.schedules.swap --first 13000 --dims 18 128 --gaussian --out experiments/spin_selection/schedules/gaussian.csv
+python -m experiments.spin_selection.schedules.budget
 python -m pytest -q tests/test_spin_schedules.py
 ```
