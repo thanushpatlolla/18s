@@ -1,6 +1,6 @@
 # Which cut does SignGD remember?
 
-[Run the experiments in Colab](https://colab.research.google.com/github/thanushpatlolla/18s/blob/research/spin-glass-selection/experiments/spin_selection/replicate.ipynb) · [Prior cycle audit](https://github.com/thanushpatlolla/18s/pull/2)
+[Open the initial study in Colab](https://colab.research.google.com/github/thanushpatlolla/18s/blob/research/spin-glass-selection/experiments/spin_selection/replicate.ipynb) · [Prior cycle audit](https://github.com/thanushpatlolla/18s/pull/2)
 
 Move each starting coordinate by a randomly signed step. On 512-spin SK
 quadratics with shift 2, the terminal cut has **0.876 overlap** with the
@@ -161,6 +161,8 @@ test here. The translated continuous iterates can have nonzero midpoints.
 We make no claim of priority.
 
 ## Follow-up results
+
+[Explore the results and rerun the follow-ups in Colab](https://colab.research.google.com/github/thanushpatlolla/18s/blob/research/spin-glass-selection/experiments/spin_selection/followup.ipynb)
 
 - [When can we predict the selected cut?](theory/) For sufficiently large
   diagonals the cycle equations reduce to two interacting groups of spins.
